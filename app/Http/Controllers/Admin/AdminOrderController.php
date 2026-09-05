@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use Illuminate\Http\Request;
+
+class AdminOrderController extends Controller
+{
+    public function index(Request $request)
+    {
+        $query = Order::with('items.product');
+
+        if ($request->filled('q')) {
+            $q = $request->get('q');
+            $query->where(function ($sq) use ($q) {
+                $sq->where('order_number', 'LIKE', "%{$q}%")
+                   ->orWhere('customer_name', 'LIKE', "%{$q}%")
+                   ->orWhere('customer_email', 'LIKE', "%{$q}%")
+                   ->orWhere('customer_phone', 'LIKE', "%{$q}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->get('status'));
+        }
+
+        if ($request->filled('payment_status')) {
+            $query->where('payment_status', $request->get('payment_status'));
+        }
+
+        $orders = $query->latest()->paginate(15)->withQueryString();
+
+        $statusCounts = [
+            'all' => Order::count(),
+            'pending' => Order::where('status', 'pending')->count(),
+            'confirmed' => Order::where('status', 'confirmed')->count(),
+            'processing' => Order::where('status', 'processing')->count(),
+            'shipped' => Order::where('status', 'shipped')->count(),
+            'delivered' => Order::where('status', 'delivered')->count(),
+            'cancelled' => Order::where('status', 'cancelled')->count(),
+        ];
+
+        return view('admin.orders.index', compact('orders', 'statusCounts'));
+    }
+
+    public function show(int $id)
+    {
+        $order = Order::with(['items.product', 'user'])->findOrFail($id);
+        return view('admin.orders.show', compact('order'));
+    }
+
+    public function updateStatus(Request $request, int $id)
+    {
+        $order = Order::findOrFail($id);
+        
+        $validated = $request->validate([
+            'status' => 'required|in:pending,confirmed,processing,shipped,delivered,cancelled',
+            'payment_status' => 'nullable|in:pending,paid,failed',
+            'notes' => 'nullable|string',
+        ]);
+
+        $order->update($validated);
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Order #{$order->order_number} status updated to {$order->status_label}.",
+                'status_label' => $order->status_label,
+                'status_badge' => $order->status_badge_class,
+            ]);
+        }
+
+        return back()->with('success', "Order #{$order->order_number} updated successfully.");
+    }
+}
