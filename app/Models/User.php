@@ -58,4 +58,32 @@ class User extends Authenticatable
     {
         return $this->hasMany(Order::class);
     }
+
+    /**
+     * Reviews submitted by this user/customer.
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class);
+    }
+
+    /**
+     * Check if user has purchased the given product.
+     */
+    public function hasPurchasedProduct(int $productId): bool
+    {
+        return OrderItem::where('product_id', $productId)
+            ->whereHas('order', function ($query) {
+                $query->where('user_id', $this->id);
+            })
+            ->exists();
+    }
+
+    /**
+     * Get the user's review for a specific product, if any.
+     */
+    public function reviewForProduct(int $productId): ?ProductReview
+    {
+        return $this->reviews()->where('product_id', $productId)->first();
+    }
 }

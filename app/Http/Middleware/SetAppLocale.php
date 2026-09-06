@@ -19,11 +19,23 @@ class SetAppLocale
     {
         $segment = $request->segment(1);
         $supported = ['ar', 'en'];
-        $locale = in_array($segment, $supported) ? $segment : 'en';
+
+        if ($request->is('admin') || $request->is('admin/*')) {
+            // Admin panel inherits storefront locale from session
+            $locale = session('locale', config('app.locale', 'en'));
+            if (!in_array($locale, $supported)) {
+                $locale = 'en';
+            }
+        } elseif ($segment === 'ar') {
+            $locale = 'ar';
+            session(['locale' => 'ar']);
+        } else {
+            $locale = 'en';
+            session(['locale' => 'en']);
+        }
 
         LaravelLocalization::setLocale($locale);
         app()->setLocale($locale);
-        session(['locale' => $locale]);
 
         return $next($request);
     }

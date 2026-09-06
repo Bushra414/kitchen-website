@@ -10,9 +10,17 @@ use Illuminate\Support\Str;
 
 class AdminCategoryController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $categories = Category::withCount('products')->orderBy('sort_order')->get();
+        $categories = Category::withCount('products')->orderBy('sort_order')->paginate(20)->withQueryString();
+
+        if ($request->ajax()) {
+            return response()->json([
+                'html'  => view('admin.categories._table', compact('categories'))->render(),
+                'total' => $categories->total(),
+            ]);
+        }
+
         return view('admin.categories.index', compact('categories'));
     }
 

@@ -5,27 +5,36 @@ import Lenis from '@studio-freight/lenis';
 gsap.registerPlugin(ScrollTrigger);
 
 /* ============================================================
-   1. LENIS SMOOTH SCROLL
+   1. LENIS SMOOTH SCROLL (STOREFRONT ONLY)
    ============================================================ */
 let lenis = null;
-try {
-  lenis = new Lenis({
-    duration: 1.05,
-    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-    orientation: 'vertical',
-    gestureOrientation: 'vertical',
-    smoothWheel: true,
-    syncTouch: false,
-    touchMultiplier: 1.2,
-  });
+const isAdminPage = typeof document !== 'undefined' && (
+  document.body?.classList?.contains('admin-body') ||
+  document.querySelector('.admin-body') !== null ||
+  window.location.pathname.startsWith('/admin') ||
+  window.location.pathname.includes('/admin')
+);
 
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((time) => {
-    lenis.raf(time * 1000);
-  });
-  gsap.ticker.lagSmoothing(0);
-} catch (e) {
-  console.warn('Lenis scroll initialized in fallback mode');
+if (!isAdminPage) {
+  try {
+    lenis = new Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      orientation: 'vertical',
+      gestureOrientation: 'vertical',
+      smoothWheel: true,
+      syncTouch: false,
+      touchMultiplier: 1.2,
+    });
+
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((time) => {
+      lenis?.raf(time * 1000);
+    });
+    gsap.ticker.lagSmoothing(0);
+  } catch (e) {
+    console.warn('Lenis scroll initialized in fallback mode');
+  }
 }
 
 // Smooth Anchor Link Scrolling
@@ -151,11 +160,12 @@ window.goeyToast = gooeyToast;
    3. THEME CONTROLLER (LIGHT / OBSIDIAN ATELIER DARK)
    ============================================================ */
 const root = document.documentElement;
-let isDark = localStorage.getItem('maison_theme') === 'dark' ||
-  (!localStorage.getItem('maison_theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+let isDark = (localStorage.getItem('ebadah_theme') || localStorage.getItem('maison_theme')) === 'dark' ||
+  (!localStorage.getItem('ebadah_theme') && !localStorage.getItem('maison_theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
 export function applyTheme(dark) {
   root.setAttribute('data-theme', dark ? 'dark' : 'light');
+  localStorage.setItem('ebadah_theme', dark ? 'dark' : 'light');
   localStorage.setItem('maison_theme', dark ? 'dark' : 'light');
   isDark = dark;
 }
@@ -163,7 +173,7 @@ applyTheme(isDark);
 
 export function toggleTheme() {
   applyTheme(!isDark);
-  gooeyToast.info(isDark ? 'Obsidian Atelier Dark Mode enabled' : 'Alabaster Light Mode enabled');
+  gooeyToast.info(isDark ? 'Dark Mode enabled' : 'Light Mode enabled');
 }
 
 window.toggleTheme = toggleTheme;
@@ -178,12 +188,14 @@ document.addEventListener('DOMContentLoaded', () => {
    4. CLIENT-SIDE SHOPPING BAG & WISHLIST STORE (CUSTOMERS ONLY)
    ============================================================ */
 function isCustomer() {
-  return Boolean(window.MAISON_AUTH && window.MAISON_AUTH.isAuthenticated && !window.MAISON_AUTH.isAdmin);
+  const auth = window.EBADAH_AUTH || window.MAISON_AUTH;
+  return Boolean(auth && auth.isAuthenticated && !auth.isAdmin);
 }
 
 function requireAuthPrompt(actionName) {
-  const isAr = (window.MAISON_AUTH && window.MAISON_AUTH.locale === 'ar') || document.documentElement.lang === 'ar';
-  const loginUrl = (window.MAISON_AUTH && window.MAISON_AUTH.loginUrl) || '/login';
+  const auth = window.EBADAH_AUTH || window.MAISON_AUTH;
+  const isAr = (auth && auth.locale === 'ar') || document.documentElement.lang === 'ar';
+  const loginUrl = (auth && auth.loginUrl) || '/login';
   const message = isAr
     ? `يرجى تسجيل الدخول للوصول إلى ${actionName === 'wishlist' ? 'قائمة المفضلة' : 'حقيبة التسوق'}.`
     : `Please sign in to access your ${actionName === 'wishlist' ? 'wishlist' : 'shopping bag'}.`;
@@ -199,8 +211,8 @@ let wishlist = [];
 
 if (isCustomer()) {
   try {
-    cart = JSON.parse(localStorage.getItem('maison_cart')) || [];
-    wishlist = JSON.parse(localStorage.getItem('maison_wishlist')) || [];
+    cart = JSON.parse(localStorage.getItem('ebadah_cart') || localStorage.getItem('maison_cart')) || [];
+    wishlist = JSON.parse(localStorage.getItem('ebadah_wishlist') || localStorage.getItem('maison_wishlist')) || [];
   } catch (e) {
     cart = [];
     wishlist = [];
@@ -209,6 +221,7 @@ if (isCustomer()) {
 
 function saveCart() {
   if (!isCustomer()) return;
+  localStorage.setItem('ebadah_cart', JSON.stringify(cart));
   localStorage.setItem('maison_cart', JSON.stringify(cart));
   renderCart();
   updateCheckoutSummary();
@@ -216,6 +229,7 @@ function saveCart() {
 
 function saveWishlist() {
   if (!isCustomer()) return;
+  localStorage.setItem('ebadah_wishlist', JSON.stringify(wishlist));
   localStorage.setItem('maison_wishlist', JSON.stringify(wishlist));
   renderWishlist();
 }
@@ -490,11 +504,13 @@ export function openCartDrawer() {
   closeAllDrawers();
   cartBackdrop?.classList.add('open');
   document.body.style.overflow = 'hidden';
+  try { lenis?.stop(); } catch (e) {}
 }
 
 export function closeCartDrawer() {
   cartBackdrop?.classList.remove('open');
   document.body.style.overflow = '';
+  try { lenis?.start(); } catch (e) {}
 }
 
 export function openWishlistDrawer() {
@@ -505,22 +521,26 @@ export function openWishlistDrawer() {
   closeAllDrawers();
   wishlistBackdrop?.classList.add('open');
   document.body.style.overflow = 'hidden';
+  try { lenis?.stop(); } catch (e) {}
 }
 
 export function closeWishlistDrawer() {
   wishlistBackdrop?.classList.remove('open');
   document.body.style.overflow = '';
+  try { lenis?.start(); } catch (e) {}
 }
 
 export function openBurgerDrawer() {
   closeAllDrawers();
   burgerBackdrop?.classList.add('open');
   document.body.style.overflow = 'hidden';
+  try { lenis?.stop(); } catch (e) {}
 }
 
 export function closeBurgerDrawer() {
   burgerBackdrop?.classList.remove('open');
   document.body.style.overflow = '';
+  try { lenis?.start(); } catch (e) {}
 }
 
 export function closeAllDrawers() {
@@ -531,6 +551,7 @@ export function closeAllDrawers() {
   quickViewBackdrop?.classList.remove('open');
   mobileFilterBackdrop?.classList.remove('open');
   document.body.style.overflow = '';
+  try { lenis?.start(); } catch (e) {}
 }
 
 // Event Listeners for Drawers
@@ -551,11 +572,13 @@ burgerBackdrop?.addEventListener('click', (e) => { if (e.target === burgerBackdr
 document.getElementById('quick-view-close')?.addEventListener('click', () => {
   quickViewBackdrop?.classList.remove('open');
   document.body.style.overflow = '';
+  try { lenis?.start(); } catch (e) {}
 });
 quickViewBackdrop?.addEventListener('click', (e) => {
   if (e.target === quickViewBackdrop) {
     quickViewBackdrop.classList.remove('open');
     document.body.style.overflow = '';
+    try { lenis?.start(); } catch (e) {}
   }
 });
 
@@ -568,10 +591,12 @@ document.getElementById('mobile-filter-open-btn')?.addEventListener('click', () 
   }
   mobileFilterBackdrop?.classList.add('open');
   document.body.style.overflow = 'hidden';
+  try { lenis?.stop(); } catch (e) {}
 });
 document.getElementById('mobile-filter-close-btn')?.addEventListener('click', () => {
   mobileFilterBackdrop?.classList.remove('open');
   document.body.style.overflow = '';
+  try { lenis?.start(); } catch (e) {}
 });
 
 /* ============================================================
@@ -692,6 +717,20 @@ document.getElementById('page-qty-dec')?.addEventListener('click', () => {
 const searchInput = document.getElementById('search-input');
 const searchResultsBox = document.getElementById('search-results-box');
 
+// Grid Density Switcher (Catalog & Search Results Pages)
+document.querySelectorAll('.density-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.density-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const cols = btn.dataset.grid;
+    const grid = document.getElementById('products-grid');
+    if (grid) {
+      grid.classList.remove('grid-cols-2', 'grid-cols-3');
+      grid.classList.add(`grid-cols-${cols}`);
+    }
+  });
+});
+
 document.querySelectorAll('.search-open-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     closeAllDrawers();
@@ -729,6 +768,9 @@ let searchDebounce = null;
 searchInput?.addEventListener('input', (e) => {
   clearTimeout(searchDebounce);
   const q = e.target.value.trim();
+  const searchBaseUrl = window.MAISON_AUTH?.searchUrl || (window.MAISON_AUTH?.locale === 'ar' ? '/ar/search' : '/search');
+  const isAr = (window.MAISON_AUTH?.locale === 'ar');
+
   if (q.length < 2) {
     if (searchResultsBox) searchResultsBox.innerHTML = '';
     return;
@@ -742,25 +784,44 @@ searchInput?.addEventListener('input', (e) => {
 
       if (data.results.length === 0) {
         searchResultsBox.innerHTML = `
-          <div style="text-align: center; padding: 2rem; color: var(--ink-3);">
-            No culinary creations found for "${q}"
+          <div class="search-modal-empty" style="text-align: center; padding: 2.25rem 1rem; color: var(--ink-2);">
+            <p style="font-weight: 600; font-size: 0.9375rem; margin-bottom: 0.5rem; color: var(--ink);">
+              ${isAr ? 'لم نتمكن من إيجاد نتائج فورية لـ' : 'No quick results found for'} "${q}"
+            </p>
+            <p style="font-size: 0.8125rem; color: var(--ink-3); margin-bottom: 1rem;">
+              ${isAr ? 'جرّب البحث في الكتالوج بالكامل أو بمصطلحات أكثر شمولاً' : 'Try searching our full kitchenware catalog with broader keywords'}
+            </p>
+            <a href="${searchBaseUrl}?q=${encodeURIComponent(q)}" class="btn btn-primary btn-sm" style="display: inline-flex;">
+              ${isAr ? 'عرض نتائج البحث بالكامل' : 'View full search results'} ${isAr ? '&larr;' : '&rarr;'}
+            </a>
           </div>
         `;
         return;
       }
 
-      searchResultsBox.innerHTML = data.results.map(r => `
+      const resultsHtml = data.results.map(r => `
         <a href="${r.url}" class="search-result-card" style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; border-radius: 0.5rem; text-decoration: none; color: inherit; transition: background 0.2s;">
-          <img src="${r.image}" alt="${r.name}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 0.35rem;">
-          <div style="flex: 1;">
-            <div style="font-weight: 600; font-size: 0.875rem; color: var(--ink);">${r.name}</div>
+          <img src="${r.image}" alt="${r.name}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 0.35rem; border: 1px solid var(--border-subtle);">
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 600; font-size: 0.875rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${r.name}</div>
             <div style="font-size: 0.75rem; color: var(--ink-3);">${r.category}</div>
           </div>
-          <div class="tabular" style="font-weight: 700; color: var(--gold); font-size: 0.875rem;">
-            EGP ${r.price.toLocaleString('en-US')}
+          <div class="tabular" style="font-weight: 700; color: var(--gold); font-size: 0.875rem; white-space: nowrap;">
+            EGP ${Number(r.price).toLocaleString('en-US')}
           </div>
         </a>
       `).join('');
+
+      const footerHtml = `
+        <div class="search-modal-footer-action" style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); text-align: center;">
+          <a href="${searchBaseUrl}?q=${encodeURIComponent(q)}" class="search-see-all-link" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.625rem 1rem; border-radius: 0.5rem; background: var(--surface-2); color: var(--ink); font-weight: 600; font-size: 0.875rem; text-decoration: none; transition: all 0.2s;">
+            <span>${isAr ? 'عرض كافة النتائج لـ' : 'View all results for'} "${q}"</span>
+            <span style="color: var(--gold); font-weight: 700;">${isAr ? '←' : '→'}</span>
+          </a>
+        </div>
+      `;
+
+      searchResultsBox.innerHTML = resultsHtml + footerHtml;
     } catch (err) {
       console.error(err);
     }

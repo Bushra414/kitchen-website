@@ -9,9 +9,17 @@ use Illuminate\Http\Request;
 
 class AdminDealController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $deals = Deal::with('products')->latest()->get();
+        $deals = Deal::with('products')->latest()->paginate(15)->withQueryString();
+
+        if ($request->ajax()) {
+            return response()->json([
+                'html'  => view('admin.deals._table', compact('deals'))->render(),
+                'total' => $deals->total(),
+            ]);
+        }
+
         return view('admin.deals.index', compact('deals'));
     }
 

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -74,6 +75,53 @@ class Product extends Model
     public function deals(): BelongsToMany
     {
         return $this->belongsToMany(Deal::class, 'deal_product');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class)->latest();
+    }
+
+    /**
+     * Recalculate and update the cached rating and review_count.
+     */
+    public function recalculateRating(): void
+    {
+        $count = $this->reviews()->count();
+        $avg = $count > 0 ? (float) $this->reviews()->avg('rating') : 0.0;
+
+        $this->updateQuietly([
+            'rating' => round($avg, 1),
+            'review_count' => $count,
+        ]);
+    }
+
+    /**
+     * Get 5-star rating breakdown counts and percentages.
+     *
+     * @return array<int, array{stars: int, count: int, percentage: int}>
+     */
+    public function getRatingBreakdownAttribute(): array
+    {
+        $total = $this->reviews()->count();
+        $grouped = $this->reviews()
+            ->selectRaw('rating, count(*) as total')
+            ->groupBy('rating')
+            ->pluck('total', 'rating')
+            ->toArray();
+
+        $breakdown = [];
+        for ($s = 5; $s >= 1; $s--) {
+            $c = $grouped[$s] ?? 0;
+            $pct = $total > 0 ? (int) round(($c / $total) * 100) : 0;
+            $breakdown[$s] = [
+                'stars' => $s,
+                'count' => $c,
+                'percentage' => $pct,
+            ];
+        }
+
+        return $breakdown;
     }
 
     /**

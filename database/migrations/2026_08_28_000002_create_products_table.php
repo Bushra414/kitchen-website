@@ -24,8 +24,8 @@ return new class extends Migration
             $table->decimal('sale_price', 10, 2)->nullable();
             $table->string('material_en')->nullable();
             $table->string('material_ar')->nullable();
-            $table->string('brand_en')->default('Maison & Co.');
-            $table->string('brand_ar')->default('ميزون آند كو');
+            $table->string('brand_en')->default('Ebadah Company');
+            $table->string('brand_ar')->default('شركة عباده للأجهزة الكهربائية');
             $table->string('badge_en')->nullable();
             $table->string('badge_ar')->nullable();
             $table->string('image')->nullable();

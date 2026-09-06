@@ -107,14 +107,21 @@ class ProductController extends Controller
 
     public function show(string $slug)
     {
-        $product = Product::with('category')->where('slug', $slug)->firstOrFail();
+        $product = Product::with(['category', 'reviews' => function ($q) {
+            $q->with('user')->latest();
+        }])->where('slug', $slug)->firstOrFail();
+
         $relatedProducts = Product::where('category_id', $product->category_id)
             ->where('id', '!=', $product->id)
             ->where('is_active', true)
             ->take(4)
             ->get();
 
-        return view('product-detail', compact('product', 'relatedProducts'));
+        $userReview = auth()->check() ? $product->reviews->firstWhere('user_id', auth()->id()) : null;
+        $hasPurchased = auth()->check() ? auth()->user()->hasPurchasedProduct($product->id) : false;
+        $ratingBreakdown = $product->rating_breakdown;
+
+        return view('product-detail', compact('product', 'relatedProducts', 'userReview', 'hasPurchased', 'ratingBreakdown'));
     }
 
     public function quickView(int $id)

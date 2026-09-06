@@ -1,8 +1,32 @@
 <?php
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $cat = Category::create([
+        'name_en' => 'Cookware',
+        'name_ar' => 'أواني الطهي',
+        'slug' => 'cookware',
+        'is_active' => true,
+    ]);
+
+    Product::create([
+        'category_id' => $cat->id,
+        'name_en' => 'Enameled Cast Iron Dutch Oven',
+        'name_ar' => 'وعاء طهي من الحديد الزهر',
+        'slug' => 'enameled-cast-iron-dutch-oven',
+        'sku' => 'DUTCH-001',
+        'price' => 2500,
+        'stock' => 15,
+        'is_active' => true,
+    ]);
+});
 
 test('guest cannot access checkout and is redirected to login', function () {
     $response = $this->get('/checkout');

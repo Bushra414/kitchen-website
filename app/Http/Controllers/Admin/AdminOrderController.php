@@ -42,6 +42,13 @@ class AdminOrderController extends Controller
             'cancelled' => Order::where('status', 'cancelled')->count(),
         ];
 
+        if ($request->ajax()) {
+            return response()->json([
+                'html'  => view('admin.orders._table', compact('orders', 'statusCounts'))->render(),
+                'total' => $orders->total(),
+            ]);
+        }
+
         return view('admin.orders.index', compact('orders', 'statusCounts'));
     }
 

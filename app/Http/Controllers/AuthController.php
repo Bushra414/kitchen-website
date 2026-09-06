@@ -74,7 +74,7 @@ class AuthController extends Controller
 
         Auth::login($user);
 
-        return redirect()->route('account')->with('success', 'Account created successfully! Welcome to Maison & Co.');
+        return redirect()->route('account')->with('success', app()->getLocale() === 'ar' ? 'تم إنشاء الحساب بنجاح! مرحبًا بك في شركة عباده' : 'Account created successfully! Welcome to Ebadah Company');
     }
 
     public function logout(Request $request)
@@ -89,7 +89,8 @@ class AuthController extends Controller
     {
         $user = Auth::user();
         $orders = Order::with('items.product')->where('user_id', $user->id)->latest()->get();
-        return view('auth.account', compact('user', 'orders'));
+        $userReviews = \App\Models\ProductReview::where('user_id', $user->id)->get()->keyBy('product_id');
+        return view('auth.account', compact('user', 'orders', 'userReviews'));
     }
 
     public function updateProfile(Request $request)

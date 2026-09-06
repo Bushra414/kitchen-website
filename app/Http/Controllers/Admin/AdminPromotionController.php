@@ -10,9 +10,17 @@ use Illuminate\Support\Str;
 
 class AdminPromotionController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $promotions = Promotion::latest()->get();
+        $promotions = Promotion::latest()->paginate(15)->withQueryString();
+
+        if ($request->ajax()) {
+            return response()->json([
+                'html'  => view('admin.promotions._table', compact('promotions'))->render(),
+                'total' => $promotions->total(),
+            ]);
+        }
+
         return view('admin.promotions.index', compact('promotions'));
     }
 

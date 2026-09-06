@@ -6,17 +6,20 @@ use App\Http\Controllers\Admin\AdminNotificationController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\AdminPromotionController;
+use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes (Maison & Co. Haute Cuisine & Culinary Arts)
+| Web Routes (Ebadah Company Haute Cuisine & Culinary Arts)
 |--------------------------------------------------------------------------
 */
 
@@ -27,7 +30,7 @@ Route::prefix('api')->name('api.')->group(function () {
 });
 
 // Admin Management Dashboard (Protected by Spatie Admin Role)
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'setLocale'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::resource('products', AdminProductController::class);
     Route::resource('categories', AdminCategoryController::class);
@@ -36,10 +39,18 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{id}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::patch('/orders/{id}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
+    Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
+    Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
     Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markAsRead'])->name('notifications.read');
     Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/api/notifications/unread-count', [AdminNotificationController::class, 'getUnreadCount'])->name('notifications.unread-count');
+    Route::get('/set-locale/{lang}', function ($lang) {
+        if (in_array($lang, ['ar', 'en'])) {
+            session(['locale' => $lang]);
+        }
+        return redirect()->back(fallback: route('admin.dashboard'));
+    })->name('set-locale');
 });
 
 // Localized Storefront Routes
@@ -54,6 +65,14 @@ $registerStorefront = function ($prefix = null) {
         Route::get('/', [HomeController::class, 'index'])->name('home' . $suffix);
         Route::get('/products', [ProductController::class, 'index'])->name('products.index' . $suffix);
         Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show' . $suffix);
+        Route::get('/search', [SearchController::class, 'index'])->name('search' . $suffix);
+
+        // Reviews (Protected - Requires Customer Sign-In)
+        Route::middleware(['auth'])->group(function () use ($suffix) {
+            Route::post('/products/{product}/reviews', [ReviewController::class, 'store'])->name('reviews.store' . $suffix);
+            Route::patch('/reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update' . $suffix);
+            Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy' . $suffix);
+        });
 
         // Checkout & Orders (Protected - Requires Customer Sign-In)
         Route::middleware(['auth'])->group(function () use ($suffix) {
@@ -82,3 +101,4 @@ $registerStorefront(null);
 
 // Register localized routes for Arabic (/ar/...)
 $registerStorefront('ar');
+

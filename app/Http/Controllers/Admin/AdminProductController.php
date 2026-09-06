@@ -45,8 +45,15 @@ class AdminProductController extends Controller
         $sortOrder = $request->get('sort_dir', 'desc');
         $query->orderBy($sortField, $sortOrder);
 
-        $products = $query->paginate(15)->withQueryString();
+        $products = $query->paginate(5)->withQueryString();
         $categories = Category::orderBy('name_en')->get();
+
+        if ($request->ajax()) {
+            return response()->json([
+                'html' => view('admin.products._table', compact('products', 'categories'))->render(),
+                'total' => $products->total(),
+            ]);
+        }
 
         return view('admin.products.index', compact('products', 'categories'));
     }
@@ -103,8 +110,8 @@ class AdminProductController extends Controller
             'stock' => $validated['stock'],
             'material_en' => $validated['material_en'] ?? null,
             'material_ar' => $validated['material_ar'] ?? null,
-            'brand_en' => $validated['brand_en'] ?? 'Maison & Co.',
-            'brand_ar' => $validated['brand_ar'] ?? 'ميزون آند كو',
+            'brand_en' => $validated['brand_en'] ?? 'Ebadah Company',
+            'brand_ar' => $validated['brand_ar'] ?? 'شركة عباده للأجهزة الكهربائية',
             'badge_en' => $validated['badge_en'] ?? null,
             'badge_ar' => $validated['badge_ar'] ?? null,
             'description_en' => $validated['description_en'] ?? null,
@@ -171,8 +178,8 @@ class AdminProductController extends Controller
             'stock' => $validated['stock'],
             'material_en' => $validated['material_en'] ?? null,
             'material_ar' => $validated['material_ar'] ?? null,
-            'brand_en' => $validated['brand_en'] ?? 'Maison & Co.',
-            'brand_ar' => $validated['brand_ar'] ?? 'ميزون آند كو',
+            'brand_en' => $validated['brand_en'] ?? 'Ebadah Company',
+            'brand_ar' => $validated['brand_ar'] ?? 'شركة عباده للأجهزة الكهربائية',
             'badge_en' => $validated['badge_en'] ?? null,
             'badge_ar' => $validated['badge_ar'] ?? null,
             'description_en' => $validated['description_en'] ?? null,

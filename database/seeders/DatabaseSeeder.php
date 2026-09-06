@@ -28,18 +28,27 @@ class DatabaseSeeder extends Seeder
 
         // 2. Admin User
         $admin = User::firstOrCreate(
-            ['email' => 'admin@maison.com'],
+            ['email' => 'admin@ebadah.com'],
             [
-                'name' => 'Maison Administrator',
+                'name' => 'Ebadah Administrator',
                 'password' => Hash::make('password123'),
                 'email_verified_at' => now(),
             ]
         );
         $admin->syncRoles([$adminRole]);
 
+        User::firstOrCreate(
+            ['email' => 'admin@maison.com'],
+            [
+                'name' => 'Ebadah Administrator',
+                'password' => Hash::make('password123'),
+                'email_verified_at' => now(),
+            ]
+        )->syncRoles([$adminRole]);
+
         // 3. Customer Demo User
         $customer = User::firstOrCreate(
-            ['email' => 'customer@maison.com'],
+            ['email' => 'customer@ebadah.com'],
             [
                 'name' => 'Tarek El-Gammal',
                 'password' => Hash::make('password123'),
@@ -50,6 +59,18 @@ class DatabaseSeeder extends Seeder
             ]
         );
         $customer->syncRoles([$customerRole]);
+
+        User::firstOrCreate(
+            ['email' => 'customer@maison.com'],
+            [
+                'name' => 'Tarek El-Gammal',
+                'password' => Hash::make('password123'),
+                'phone' => '+201012345678',
+                'address' => 'Villa 14, Palm Hills, 6th of October',
+                'city' => 'Giza',
+                'email_verified_at' => now(),
+            ]
+        )->syncRoles([$customerRole]);
 
         // 4. Categories
         $categoriesData = [
@@ -137,8 +158,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'حلة حديد زهر فرنسية كلاسيكية (٢٨ سم / ٥.٥ لتر)',
                 'material_en' => 'Cast Iron',
                 'material_ar' => 'حديد زهر',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 4250.00,
                 'sale_price' => 3825.00,
                 'stock' => 14,
@@ -234,8 +255,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'طاسة شواء حديد زهر مضلعة مع فوهات سكب (٢٦ سم)',
                 'material_en' => 'Cast Iron',
                 'material_ar' => 'حديد زهر',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 2150.00,
                 'sale_price' => 1890.00,
                 'stock' => 11,
@@ -261,8 +282,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'مقلاة ووك صلب كربوني مطروقة يدوياً (٣٤ سم)',
                 'material_en' => 'Carbon Steel',
                 'material_ar' => 'صلب كربوني',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 1850.00,
                 'sale_price' => null,
                 'stock' => 19,
@@ -448,8 +469,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'إبريق زجاجي مع غطاء ستانلس لصب الزيت بدون تنقيط (٥٠٠ مل)',
                 'material_en' => 'Borosilicate Glass',
                 'material_ar' => 'زجاج بوروسيليكات',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 360.00,
                 'sale_price' => null,
                 'stock' => 40,
@@ -525,8 +546,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'لوح تقطيع مستطيل من الخيزران الطبيعي',
                 'material_en' => 'Bamboo & Wood',
                 'material_ar' => 'خشب وخيزران',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 149.00,
                 'sale_price' => null,
                 'stock' => 60,
@@ -550,8 +571,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'طقم أدوات مطبخ من خشب التيك الحرفي (٦ قطع)',
                 'material_en' => 'Bamboo & Wood',
                 'material_ar' => 'خشب وخيزران',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 790.00,
                 'sale_price' => 690.00,
                 'stock' => 24,
@@ -575,8 +596,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'سكين سانتوكو صلب دمشقي ٦٧ طبقة بمقبض جوز (١٨ سم)',
                 'material_en' => 'Stainless Steel',
                 'material_ar' => 'ستانلس ستيل',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 2650.00,
                 'sale_price' => 2350.00,
                 'stock' => 8,
@@ -680,8 +701,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'رف توابل مدرج قابل للتمدد من الخيزران والصلب',
                 'material_en' => 'Bamboo & Wood',
                 'material_ar' => 'خشب وخيزران',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 590.00,
                 'sale_price' => 499.00,
                 'stock' => 32,
@@ -757,8 +778,8 @@ class DatabaseSeeder extends Seeder
                 'name_ar' => 'بساط تجفيف أطباق فائق الامتصاص وسريع الجفاف',
                 'material_en' => 'Ceramic & Stoneware',
                 'material_ar' => 'خزف وسيراميك',
-                'brand_en' => 'Maison & Co.',
-                'brand_ar' => 'ميزون آند كو',
+                'brand_en' => 'Ebadah Company',
+                'brand_ar' => 'شركة عباده للأجهزة الكهربائية',
                 'price' => 480.00,
                 'sale_price' => null,
                 'stock' => 33,
@@ -827,10 +848,10 @@ class DatabaseSeeder extends Seeder
 
         // 7. Promotions
         Promotion::updateOrCreate(
-            ['code' => 'MAISON10'],
+            ['code' => 'EBADAH10'],
             [
-                'title_en' => 'Welcome to Maison & Co.',
-                'title_ar' => 'مرحباً بك في ميزون آند كو',
+                'title_en' => 'Welcome to Ebadah Company',
+                'title_ar' => 'مرحباً بك في شركة عباده للأجهزة الكهربائية',
                 'subtitle_en' => 'Enjoy 10% privilege on your first heirloom kitchenware order.',
                 'subtitle_ar' => 'استمتع بخصم ترحيبي ١٠٪ على أول طلب لك من أوانينا الفاخرة.',
                 'discount_percent' => 10,
@@ -977,5 +998,112 @@ class DatabaseSeeder extends Seeder
                 'read_at' => now()->subHours(6),
             ]
         );
+
+        // 10. Customer Reviews & Ratings
+        $customer2 = User::firstOrCreate(
+            ['email' => 'layla.mansour@gmail.com'],
+            [
+                'name' => 'Layla Mansour',
+                'password' => Hash::make('password123'),
+                'phone' => '+201098765432',
+                'address' => 'Zamalek, Cairo',
+                'city' => 'Cairo',
+                'email_verified_at' => now(),
+            ]
+        );
+        $customer2->assignRole('customer');
+
+        $customer3 = User::firstOrCreate(
+            ['email' => 'karim.fahmy@gmail.com'],
+            [
+                'name' => 'Karim Fahmy',
+                'password' => Hash::make('password123'),
+                'phone' => '+201112233445',
+                'address' => 'New Cairo, 5th Settlement',
+                'city' => 'Cairo',
+                'email_verified_at' => now(),
+            ]
+        );
+        $customer3->assignRole('customer');
+
+        $customer4 = User::firstOrCreate(
+            ['email' => 'nour.eldin@gmail.com'],
+            [
+                'name' => 'Nour El-Din',
+                'password' => Hash::make('password123'),
+                'phone' => '+201223344556',
+                'address' => 'Mohandessin, Giza',
+                'city' => 'Giza',
+                'email_verified_at' => now(),
+            ]
+        );
+        $customer4->assignRole('customer');
+
+        // Seed Reviews on first few products
+        if (!empty($productModels[0])) {
+            \App\Models\ProductReview::updateOrCreate(
+                ['user_id' => $customer->id, 'product_id' => $productModels[0]->id],
+                [
+                    'order_id' => $order1->id,
+                    'rating' => 5,
+                    'title' => 'Exceptional balance and sharpness',
+                    'comment' => 'This is without question the finest chef knife I have ever owned. The Japanese VG-10 steel holds an incredible edge and makes kitchen prep a genuine pleasure.',
+                    'is_verified_purchase' => true,
+                    'created_at' => now()->subDays(12),
+                ]
+            );
+
+            \App\Models\ProductReview::updateOrCreate(
+                ['user_id' => $customer2->id, 'product_id' => $productModels[0]->id],
+                [
+                    'rating' => 5,
+                    'title' => 'جودة لا تضاهى وتصميم فاخر جداً',
+                    'comment' => 'السكين مريح جداً في اليد وتوازنه مثالي. الشفرة دمشقية حادة للغاية وسريعة في التقطيع الدقيق. تغليف ممتاز وتوصيل سريع.',
+                    'is_verified_purchase' => true,
+                    'created_at' => now()->subDays(5),
+                ]
+            );
+
+            \App\Models\ProductReview::updateOrCreate(
+                ['user_id' => $customer3->id, 'product_id' => $productModels[0]->id],
+                [
+                    'rating' => 4,
+                    'title' => 'Very satisfied with the build quality',
+                    'comment' => 'Solid construction and beautiful pakkawood handle. Highly recommended for culinary enthusiasts.',
+                    'is_verified_purchase' => false,
+                    'created_at' => now()->subDays(2),
+                ]
+            );
+        }
+
+        if (!empty($productModels[1])) {
+            \App\Models\ProductReview::updateOrCreate(
+                ['user_id' => $customer->id, 'product_id' => $productModels[1]->id],
+                [
+                    'order_id' => $order1->id,
+                    'rating' => 5,
+                    'title' => 'أفضل حلة حديد زهر للطهي البطيء',
+                    'comment' => 'توزيع الحرارة منتظم للغاية والطلاء المينا ممتاز ولا يلتصق به الطعام. جودة عالمية تنافس الماركات الفرنسية الشهيرة.',
+                    'is_verified_purchase' => true,
+                    'created_at' => now()->subDays(8),
+                ]
+            );
+
+            \App\Models\ProductReview::updateOrCreate(
+                ['user_id' => $customer4->id, 'product_id' => $productModels[1]->id],
+                [
+                    'rating' => 5,
+                    'title' => 'Heirloom quality piece',
+                    'comment' => 'Heavy, robust and retains heat for hours. Perfect for sourdough bread baking and slow braised stews.',
+                    'is_verified_purchase' => false,
+                    'created_at' => now()->subDays(3),
+                ]
+            );
+        }
+
+        // Recalculate all products ratings
+        foreach ($productModels as $p) {
+            $p->recalculateRating();
+        }
     }
 }
