@@ -1,145 +1,156 @@
 @extends('layouts.app')
 
-@section('title', app()->getLocale() === 'ar' ? 'إتمام الطلب بأمان — شركة عباده للأجهزة الكهربائية' : 'Secure Checkout —
-    Ebadah Company')
+@section('title', app()->getLocale() === 'ar' ? 'إتمام الطلب — شركة عباده للأجهزة الكهربائية' : 'Secure Checkout — Ebadah Company')
 
 @section('content')
     <div class="checkout-page section">
         <div class="container">
 
             <div class="checkout-header reveal-up">
-                <span
-                    class="section-label">{{ app()->getLocale() === 'ar' ? 'الدفع والتوصيل' : 'Checkout & Dispatch' }}</span>
-                <h1 class="checkout-title">{{ app()->getLocale() === 'ar' ? 'إتمام الطلب الآمن' : 'Secure Checkout' }}</h1>
+                <span class="section-label">{{ app()->getLocale() === 'ar' ? 'الدفع والتوصيل' : 'Checkout & Dispatch' }}</span>
+                <h1 class="checkout-title">{{ app()->getLocale() === 'ar' ? 'إتمام الطلب (الدفع عند الاستلام)' : 'Order Confirmation (Cash on Delivery)' }}</h1>
                 <p class="checkout-sub">
-                    {{ app()->getLocale() === 'ar' ? 'يرجى مراجعة تفاصيل التوصيل واختيار طريقة الدفع المفضلة لديك.' : 'Please review your delivery destination and select your preferred payment method.' }}
+                    {{ app()->getLocale() === 'ar' ? 'راجع تفاصيل طلبك وعنوان التوصيل لتأكيد الشحن فوراً.' : 'Review your order summary and delivery details to confirm immediate dispatch.' }}
                 </p>
             </div>
 
-            <form id="checkout-form" method="POST" action="{{ route('checkout.process') }}" class="checkout-grid">
+            <form id="checkout-form" method="POST" action="{{ loc_route('checkout.process') }}" class="checkout-grid">
                 @csrf
 
-                <!-- Left: Shipping & Payment Details Form -->
+                <!-- Left: Shipping & Confirmation Details Form -->
                 <div class="checkout-form-card">
 
                     <h3 class="checkout-card-heading">
                         <span>1.</span>
-                        {{ app()->getLocale() === 'ar' ? 'معلومات التوصيل والعميل' : 'Customer & Shipping Address' }}
+                        {{ app()->getLocale() === 'ar' ? 'بيانات العميل وعنوان التوصيل' : 'Customer & Delivery Address' }}
                     </h3>
+
+                    @if(session('error'))
+                        <div class="alert alert-danger" style="background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; padding: 0.875rem 1.25rem; border-radius: 0.5rem; margin-bottom: 1.5rem; font-size: 0.875rem;">
+                            ⚠️ {{ session('error') }}
+                        </div>
+                    @endif
 
                     <div class="form-row">
                         <div class="form-group" style="flex: 1;">
-                            <label class="form-label"
-                                for="customer_name">{{ app()->getLocale() === 'ar' ? 'الاسم الكامل *' : 'Full Name *' }}</label>
+                            <label class="form-label" for="customer_name">{{ app()->getLocale() === 'ar' ? 'الاسم الكامل *' : 'Full Name *' }}</label>
                             <input type="text" id="customer_name" name="customer_name"
-                                value="{{ auth()->user()->name ?? old('customer_name') }}" class="form-input" required
-                                placeholder="e.g. Tarek El-Gammal">
+                                value="{{ old('customer_name', $defaultAddress->recipient_name ?? $user->name ?? '') }}" class="form-input" required
+                                placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: طارق الجمال' : 'e.g. Tarek El-Gammal' }}">
                         </div>
                         <div class="form-group" style="flex: 1;">
-                            <label class="form-label"
-                                for="customer_phone">{{ app()->getLocale() === 'ar' ? 'رقم الهاتف المحمول *' : 'Mobile Phone (Egypt) *' }}</label>
+                            <label class="form-label" for="customer_phone">{{ app()->getLocale() === 'ar' ? 'رقم الهاتف المحمول للتوصيل *' : 'Mobile Phone (Egypt) *' }}</label>
                             <input type="tel" id="customer_phone" name="customer_phone"
-                                value="{{ auth()->user()->phone ?? old('customer_phone') }}" class="form-input" required
+                                value="{{ old('customer_phone', $defaultAddress->phone ?? $user->phone ?? '') }}" class="form-input" required
                                 placeholder="+20 10 1234 5678">
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label"
-                            for="customer_email">{{ app()->getLocale() === 'ar' ? 'البريد الإلكتروني لتأكيد الطلب *' : 'Email Address for Receipt *' }}</label>
+                        <label class="form-label" for="customer_email">{{ app()->getLocale() === 'ar' ? 'البريد الإلكتروني لإرسال الفاتورة *' : 'Email Address for Order Receipt *' }}</label>
                         <input type="email" id="customer_email" name="customer_email"
-                            value="{{ auth()->user()->email ?? old('customer_email') }}" class="form-input" required
+                            value="{{ old('customer_email', $user->email ?? '') }}" class="form-input" required
                             placeholder="you@example.com">
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label"
-                            for="shipping_address">{{ app()->getLocale() === 'ar' ? 'عنوان الشحن بالتفصيل (الشارع، العمارة، الشقة) *' : 'Detailed Street Address (Building, Floor, Apartment) *' }}</label>
+                        <label class="form-label" for="shipping_address">{{ app()->getLocale() === 'ar' ? 'العنوان بالتفصيل (الشارع، العمارة، الشقة، علامة مميزة) *' : 'Detailed Street Address (Building, Floor, Apartment, Landmark) *' }}</label>
                         <textarea id="shipping_address" name="shipping_address" rows="3" class="form-input" required
-                            placeholder="Villa / Building, Street name, Landmark...">{{ auth()->user()->address ?? old('shipping_address') }}</textarea>
+                            placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: فيلا ١٤، شارع النزهة، بجوار بنك مصر...' : 'Villa / Building 14, Street name, near landmark...' }}">{{ old('shipping_address', $defaultAddress->address_line ?? $user->address ?? '') }}</textarea>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group" style="flex: 1;">
-                            <label class="form-label"
-                                for="city">{{ app()->getLocale() === 'ar' ? 'المدينة / المنطقة *' : 'City / Area *' }}</label>
+                            <label class="form-label" for="city">{{ app()->getLocale() === 'ar' ? 'المدينة / المنطقة *' : 'City / Area *' }}</label>
                             <input type="text" id="city" name="city"
-                                value="{{ auth()->user()->city ?? old('city', 'Cairo') }}" class="form-input" required
-                                placeholder="e.g. New Cairo / 6th of October">
+                                value="{{ old('city', $defaultAddress->city ?? $user->city ?? 'Cairo') }}" class="form-input" required
+                                placeholder="e.g. New Cairo / 6th of October / Heliopolis">
                         </div>
                         <div class="form-group" style="flex: 1;">
-                            <label class="form-label"
-                                for="governorate">{{ app()->getLocale() === 'ar' ? 'المحافظة *' : 'Governorate (Egypt) *' }}</label>
+                            <label class="form-label" for="governorate">{{ app()->getLocale() === 'ar' ? 'المحافظة *' : 'Governorate (Egypt) *' }}</label>
+                            @php
+                                $selectedGov = old('governorate', $defaultAddress->governorate ?? 'Cairo');
+                            @endphp
                             <select id="governorate" name="governorate" class="form-input" required>
-                                <option value="Cairo" selected>Cairo (القاهرة)</option>
-                                <option value="Giza">Giza (الجيزة)</option>
-                                <option value="Alexandria">Alexandria (الإسكندرية)</option>
-                                <option value="Qalyubia">Qalyubia (القليوبية)</option>
-                                <option value="Sharqia">Sharqia (الشرقية)</option>
-                                <option value="Dakahlia">Dakahlia (الدقهلية)</option>
-                                <option value="Red Sea">Red Sea / Hurghada (البحر الأحمر)</option>
-                                <option value="South Sinai">South Sinai / Sharm (جنوب سيناء)</option>
-                                <option value="Other">Other Governorates (باقي المحافظات)</option>
+                                <option value="Cairo" {{ $selectedGov === 'Cairo' ? 'selected' : '' }}>Cairo (القاهرة)</option>
+                                <option value="Giza" {{ $selectedGov === 'Giza' ? 'selected' : '' }}>Giza (الجيزة)</option>
+                                <option value="Alexandria" {{ $selectedGov === 'Alexandria' ? 'selected' : '' }}>Alexandria (الإسكندرية)</option>
+                                <option value="Qalyubia" {{ $selectedGov === 'Qalyubia' ? 'selected' : '' }}>Qalyubia (القليوبية)</option>
+                                <option value="Sharqia" {{ $selectedGov === 'Sharqia' ? 'selected' : '' }}>Sharqia (الشرقية)</option>
+                                <option value="Dakahlia" {{ $selectedGov === 'Dakahlia' ? 'selected' : '' }}>Dakahlia (الدقهلية)</option>
+                                <option value="Gharbia" {{ $selectedGov === 'Gharbia' ? 'selected' : '' }}>Gharbia (الغربية)</option>
+                                <option value="Monufia" {{ $selectedGov === 'Monufia' ? 'selected' : '' }}>Monufia (المنوفية)</option>
+                                <option value="Beheira" {{ $selectedGov === 'Beheira' ? 'selected' : '' }}>Beheira (البحيرة)</option>
+                                <option value="Kafr El Sheikh" {{ $selectedGov === 'Kafr El Sheikh' ? 'selected' : '' }}>Kafr El Sheikh (كفر الشيخ)</option>
+                                <option value="Damietta" {{ $selectedGov === 'Damietta' ? 'selected' : '' }}>Damietta (دمياط)</option>
+                                <option value="Port Said" {{ $selectedGov === 'Port Said' ? 'selected' : '' }}>Port Said (بورسعيد)</option>
+                                <option value="Ismailia" {{ $selectedGov === 'Ismailia' ? 'selected' : '' }}>Ismailia (الإسماعيلية)</option>
+                                <option value="Suez" {{ $selectedGov === 'Suez' ? 'selected' : '' }}>Suez (السويس)</option>
+                                <option value="Red Sea" {{ $selectedGov === 'Red Sea' ? 'selected' : '' }}>Red Sea / Hurghada (البحر الأحمر)</option>
+                                <option value="South Sinai" {{ $selectedGov === 'South Sinai' ? 'selected' : '' }}>South Sinai / Sharm (جنوب سيناء)</option>
+                                <option value="Faiyum" {{ $selectedGov === 'Faiyum' ? 'selected' : '' }}>Faiyum (الفيوم)</option>
+                                <option value="Beni Suef" {{ $selectedGov === 'Beni Suef' ? 'selected' : '' }}>Beni Suef (بني سويف)</option>
+                                <option value="Minya" {{ $selectedGov === 'Minya' ? 'selected' : '' }}>Minya (المنيا)</option>
+                                <option value="Asyut" {{ $selectedGov === 'Asyut' ? 'selected' : '' }}>Asyut (أسيوط)</option>
+                                <option value="Sohag" {{ $selectedGov === 'Sohag' ? 'selected' : '' }}>Sohag (سوهاج)</option>
+                                <option value="Qena" {{ $selectedGov === 'Qena' ? 'selected' : '' }}>Qena (قنا)</option>
+                                <option value="Luxor" {{ $selectedGov === 'Luxor' ? 'selected' : '' }}>Luxor (الأقصر)</option>
+                                <option value="Aswan" {{ $selectedGov === 'Aswan' ? 'selected' : '' }}>Aswan (أسوان)</option>
+                                <option value="Matrouh" {{ $selectedGov === 'Matrouh' ? 'selected' : '' }}>Matrouh (مطروح)</option>
+                                <option value="Other" {{ $selectedGov === 'Other' ? 'selected' : '' }}>Other Governorates (باقي المحافظات)</option>
                             </select>
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label"
-                            for="notes">{{ app()->getLocale() === 'ar' ? 'ملاحظات إضافية لمندوب التوصيل (اختياري)' : 'Special Delivery Notes (Optional)' }}</label>
-                        <input type="text" id="notes" name="notes" class="form-input"
-                            placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: يرجى الاتصال قبل الوصول' : 'e.g. Call before arrival, leave at reception' }}">
+                        <label class="form-label" for="notes">{{ app()->getLocale() === 'ar' ? 'ملاحظات إضافية لمندوب الشحن والتوصيل (اختياري)' : 'Special Delivery Notes (Optional)' }}</label>
+                        <input type="text" id="notes" name="notes" value="{{ old('notes') }}" class="form-input"
+                            placeholder="{{ app()->getLocale() === 'ar' ? 'مثال: يرجى الاتصال هاتفياً قبل الوصول بوقت كافٍ' : 'e.g. Call before delivery, leave with concierge' }}">
                     </div>
 
-                    <!-- 2. Payment Method -->
+                    <!-- 2. Simplified Payment Method: Cash on Delivery ONLY -->
                     <h3 class="checkout-card-heading" style="margin-top: 2.5rem;">
-                        <span>2.</span> {{ app()->getLocale() === 'ar' ? 'طريقة الدفع' : 'Payment Method' }}
+                        <span>2.</span> {{ app()->getLocale() === 'ar' ? 'طريقة الدفع المؤكدة' : 'Payment Method' }}
                     </h3>
 
-                    <div class="payment-methods-grid">
-                        <label class="payment-opt-card active">
-                            <input type="radio" name="payment_method" value="cod" checked class="sr-only">
-                            <div class="payment-opt-icon">💵</div>
-                            <div class="payment-opt-title">
-                                {{ app()->getLocale() === 'ar' ? 'الدفع عند الاستلام (COD)' : 'Cash on Delivery (COD)' }}
+                    <div class="payment-methods-single" style="margin-top: 1rem;">
+                        <input type="hidden" name="payment_method" value="cod">
+                        
+                        <div class="payment-opt-card active" style="cursor: default; border: 2px solid var(--gold); background: var(--surface-card); padding: 1.25rem; border-radius: 0.75rem; display: flex; align-items: flex-start; gap: 1rem;">
+                            <div class="payment-opt-icon" style="font-size: 2rem; line-height: 1;">💵</div>
+                            <div style="flex: 1;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.35rem;">
+                                    <span style="font-weight: 700; color: var(--ink); font-size: 1rem;">
+                                        {{ app()->getLocale() === 'ar' ? 'الدفع نقداً عند الاستلام (Cash on Delivery)' : 'Cash on Delivery (COD)' }}
+                                    </span>
+                                    <span class="badge badge-success" style="font-size: 0.75rem;">
+                                        {{ app()->getLocale() === 'ar' ? 'متاح ومؤكد' : 'Available & Confirmed' }}
+                                    </span>
+                                </div>
+                                <p style="font-size: 0.8125rem; color: var(--ink-2); margin: 0; line-height: 1.5;">
+                                    {{ app()->getLocale() === 'ar' 
+                                        ? 'ادفع نقداً لمندوب الشحن فور استلام وفحص أواني ومستلزمات الطهي الخاصة بك. لا يلزم أي دفع إلكتروني مسبق.' 
+                                        : 'Pay in cash directly to the courier upon inspecting and receiving your kitchen essentials. No prepayment required.' }}
+                                </p>
                             </div>
-                            <div class="payment-opt-desc">
-                                {{ app()->getLocale() === 'ar' ? 'ادفع نقداً لمندوب الشحن عند فحص واستلام شحنتك.' : 'Pay in cash upon inspecting and receiving your package.' }}
-                            </div>
-                        </label>
-
-                        <label class="payment-opt-card">
-                            <input type="radio" name="payment_method" value="card" class="sr-only">
-                            <div class="payment-opt-icon">💳</div>
-                            <div class="payment-opt-title">
-                                {{ app()->getLocale() === 'ar' ? 'بطاقة بنكية (Visa / Mastercard)' : 'Credit / Debit Card' }}
-                            </div>
-                            <div class="payment-opt-desc">
-                                {{ app()->getLocale() === 'ar' ? 'دفع إلكتروني آمن ومشفر ٢٥٦-بت عبر البنك.' : 'Secure 256-bit encrypted online bank payment.' }}
-                            </div>
-                        </label>
-
-                        <label class="payment-opt-card">
-                            <input type="radio" name="payment_method" value="meeza" class="sr-only">
-                            <div class="payment-opt-icon">🇪🇬</div>
-                            <div class="payment-opt-title">
-                                {{ app()->getLocale() === 'ar' ? 'بطاقة ميزة الوطنية' : 'Meeza National Card' }}</div>
-                            <div class="payment-opt-desc">
-                                {{ app()->getLocale() === 'ar' ? 'بطاقات الدفع الوطنية المصرية الصادرة من كافة البنوك.' : 'Egyptian national payment cards issued by all banks.' }}
-                            </div>
-                        </label>
+                        </div>
                     </div>
 
                 </div>
 
-                <!-- Right: Order Summary Sidebar -->
+                <!-- Right: Interactive Order Summary Sidebar -->
                 <div class="checkout-summary-card">
-                    <h3 class="checkout-card-heading" style="font-size: 1.25rem;">
-                        {{ app()->getLocale() === 'ar' ? 'ملخص الحقيبة' : 'Order Summary' }}
-                    </h3>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+                        <h3 class="checkout-card-heading" style="font-size: 1.25rem; margin: 0;">
+                            {{ app()->getLocale() === 'ar' ? 'ملخص الحقيبة' : 'Order Summary' }}
+                        </h3>
+                        <button type="button" onclick="window.clearCart()" style="background: none; border: none; font-size: 0.75rem; color: #ef4444; cursor: pointer; text-decoration: underline;" id="checkout-clear-btn">
+                            {{ app()->getLocale() === 'ar' ? 'إفراغ الحقيبة' : 'Clear Bag' }}
+                        </button>
+                    </div>
 
-                    <!-- Dynamic Item List Injected from LocalStorage Cart -->
-                    <div class="checkout-items-list" id="checkout-items-list">
+                    <!-- Dynamic Item List Injected from Session / Sanitized Cart -->
+                    <div class="checkout-items-list" id="checkout-items-list" style="max-height: 380px; overflow-y: auto; padding-right: 0.25rem;">
                         <!-- Populated via JS -->
                     </div>
 
@@ -154,38 +165,31 @@
                         </div>
 
                         <div class="checkout-total-row">
-                            <span>{{ app()->getLocale() === 'ar' ? 'مصاريف الشحن والتوصيل' : 'Express Shipping (Egypt)' }}</span>
+                            <span>{{ app()->getLocale() === 'ar' ? 'مصاريف الشحن السريع (مصر)' : 'Express Shipping (Egypt)' }}</span>
                             <span class="tabular" id="checkout-shipping">EGP 0</span>
                         </div>
 
                         <div class="checkout-total-row checkout-grand-total">
-                            <span>{{ app()->getLocale() === 'ar' ? 'الإجمالي النهائي' : 'Grand Total' }}</span>
-                            <span class="tabular" id="checkout-total"
-                                style="color: var(--gold); font-weight: 700; font-size: 1.375rem;">EGP 0</span>
+                            <span>{{ app()->getLocale() === 'ar' ? 'الإجمالي المستحق عند الاستلام' : 'Total Due on Delivery' }}</span>
+                            <span class="tabular" id="checkout-total" style="color: var(--gold); font-weight: 700; font-size: 1.375rem;">EGP 0</span>
                         </div>
                     </div>
 
                     <!-- Submit Button -->
-                    <button type="submit" id="place-order-btn" class="btn btn-primary btn-lg"
-                        style="width: 100%; margin-top: 1.5rem; height: 56px;">
-                        <span>{{ app()->getLocale() === 'ar' ? 'تأكيد ودفع الطلب الآن' : 'Place & Confirm Order' }}</span>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <button type="submit" id="place-order-btn" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 1.5rem; height: 56px;">
+                        <span>{{ app()->getLocale() === 'ar' ? 'تأكيد الطلب بالدفع عند الاستلام' : 'Confirm Order with Cash on Delivery' }}</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M5 12h14m-7-7 7 7-7 7" />
                         </svg>
                     </button>
 
-                    <div class="checkout-security-notice">
-                        <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: center;">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" style="color: var(--gold);">
-                                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                            </svg>
-                            <span>🔒 256-Bit SSL Encrypted Checkout</span>
+                    <div class="checkout-security-notice" style="margin-top: 1.25rem; text-align: center;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: center; font-size: 0.8125rem; color: var(--ink);">
+                            <span style="color: var(--gold);">✦</span>
+                            <span>{{ app()->getLocale() === 'ar' ? 'معاينة وفحص مجاني قبل الدفع' : 'Inspect before payment guaranteed' }}</span>
                         </div>
                         <div style="margin-top: 0.25rem; font-size: 0.75rem; color: var(--ink-3);">
-                            {{ app()->getLocale() === 'ar' ? 'معاينة واستلام مضمون مع إمكانية الإرجاع خلال ٣٠ يوماً.' : 'Guaranteed satisfaction with 30-day returns.' }}
+                            {{ app()->getLocale() === 'ar' ? 'ضمان استبدال وإرجاع كامل خلال ٣٠ يوماً على كافة المنتجات.' : '30-day hassle-free replacement and return guarantee.' }}
                         </div>
                     </div>
 

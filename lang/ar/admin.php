@@ -25,7 +25,6 @@ return [
         'reviews' => 'التقييمات والآراء',
         'deals' => 'العروض والخصومات',
         'promo_codes' => 'أكواد الخصم',
-        'notification_center' => 'مركز الإشعارات',
         'live_storefront' => 'المتجر المباشر ↗',
     ],
 
@@ -384,17 +383,6 @@ return [
         'update_promo' => 'تحديث كود الخصم',
     ],
 
-    // Notifications
-    'notifications_page' => [
-        'title' => 'مركز الإشعارات — شركة عباده',
-        'page_title' => 'مركز الإشعارات والتنبيهات',
-        'heading' => 'تنبيهات نظام المتجر',
-        'subheading' => 'إشعارات تلقائية للطلبات الجديدة، تنبيهات المخزون المنخفض، والعروض المنتهية.',
-        'mark_all_read' => 'تحديد الكل كمقروء',
-        'view' => 'عرض',
-        'mark_read' => '✓ تم الاطلاع',
-        'no_notifications' => 'لا توجد إشعارات جديدة.',
-    ],
 
     // Product Reviews
     'reviews' => [

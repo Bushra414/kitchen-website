@@ -100,7 +100,6 @@ test('admin products, categories, deals, promotions and orders localize to arabi
         route('admin.deals.index') => 'حملات العروض والخصومات',
         route('admin.promotions.index') => 'العروض وأكواد الخصم',
         route('admin.orders.index') => 'طلبات العملاء',
-        route('admin.notifications.index') => 'تنبيهات نظام المتجر',
     ];
 
     foreach ($routes as $route => $expectedArabicText) {

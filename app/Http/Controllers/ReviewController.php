@@ -45,6 +45,7 @@ class ReviewController extends Controller
         );
 
         $isAr = app()->getLocale() === 'ar';
+
         $message = $isAr
             ? 'شكراً لك! تم تسجيل تقييمك ورأيك بنجاح.'
             : 'Thank you! Your rating and review have been submitted successfully.';

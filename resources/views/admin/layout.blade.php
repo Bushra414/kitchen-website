@@ -27,9 +27,18 @@
     <!-- Chart.js for data visualization -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
+    <script>
+        window.EBADAH_AUTH = window.MAISON_AUTH = {
+            isAuthenticated: {{ auth()->check() ? 'true' : 'false' }},
+            isAdmin: true,
+            locale: '{{ app()->getLocale() }}'
+        };
+    </script>
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
 </head>
+
 
 <body class="admin-body" data-lenis-prevent>
 
@@ -133,16 +142,6 @@
                         <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h7" />
                     </svg>
                     <span>{{ __('admin.nav.promo_codes') }}</span>
-                </a>
-
-                <a href="{{ route('admin.notifications.index') }}"
-                    class="admin-nav-link {{ request()->routeIs('admin.notifications.*') ? 'active' : '' }}">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                    </svg>
-                    <span>{{ __('admin.nav.notification_center') }}</span>
                 </a>
 
                 <div class="admin-nav-section-title" style="margin-top: 1.5rem;">{{ __('admin.nav.quick_shortcuts') }}</div>
@@ -251,18 +250,6 @@
                             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                         </svg>
                     </button>
-
-                    <!-- Notifications Bell Dropdown -->
-                    <a href="{{ route('admin.notifications.index') }}" class="btn-icon" title="{{ __('admin.notifications') }}"
-                        style="position: relative;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                        </svg>
-                        <span class="admin-notif-badge" id="admin-header-unread-count"
-                            style="display: none;">0</span>
-                    </a>
 
                     <!-- Live Store Link -->
                     <a href="{{ loc_route('home') }}" target="_blank" class="btn btn-secondary btn-sm admin-storefront-btn"

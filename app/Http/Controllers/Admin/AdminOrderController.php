@@ -61,12 +61,25 @@ class AdminOrderController extends Controller
     public function updateStatus(Request $request, int $id)
     {
         $order = Order::findOrFail($id);
+        $oldStatus = $order->status;
         
         $validated = $request->validate([
             'status' => 'required|in:pending,confirmed,processing,shipped,delivered,cancelled',
             'payment_status' => 'nullable|in:pending,paid,failed',
+            'tracking_number' => 'nullable|string|max:100',
+            'carrier_name' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
         ]);
+
+        if ($validated['status'] === 'shipped' && !$order->shipped_at) {
+            $validated['shipped_at'] = now();
+        }
+        if ($validated['status'] === 'delivered' && !$order->delivered_at) {
+            $validated['delivered_at'] = now();
+        }
+        if ($validated['status'] === 'cancelled' && !$order->cancelled_at) {
+            $validated['cancelled_at'] = now();
+        }
 
         $order->update($validated);
 
@@ -82,3 +95,4 @@ class AdminOrderController extends Controller
         return back()->with('success', "Order #{$order->order_number} updated successfully.");
     }
 }
+

@@ -2,14 +2,15 @@
 
 use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminDealController;
-use App\Http\Controllers\Admin\AdminNotificationController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\AdminPromotionController;
 use App\Http\Controllers\Admin\AdminReviewController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CustomerAccountController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
@@ -27,6 +28,12 @@ use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 Route::prefix('api')->name('api.')->group(function () {
     Route::get('/products/quick-view/{id}', [ProductController::class, 'quickView'])->name('products.quick-view');
     Route::get('/products/search', [ProductController::class, 'liveSearch'])->name('products.search');
+
+    // Cart API (Session-based, with DB validation & sanitization)
+    Route::get('/cart', [CartController::class, 'getCart'])->name('cart.get');
+    Route::post('/cart/sync', [CartController::class, 'syncCart'])->name('cart.sync');
+    Route::post('/cart/item/{productId}/remove', [CartController::class, 'removeItem'])->name('cart.item.remove');
+    Route::post('/cart/clear', [CartController::class, 'clearCart'])->name('cart.clear');
 });
 
 // Admin Management Dashboard (Protected by Spatie Admin Role)
@@ -41,10 +48,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'setLocale'
     Route::patch('/orders/{id}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
     Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
     Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
-    Route::get('/notifications', [AdminNotificationController::class, 'index'])->name('notifications.index');
-    Route::post('/notifications/{id}/read', [AdminNotificationController::class, 'markAsRead'])->name('notifications.read');
-    Route::post('/notifications/read-all', [AdminNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
-    Route::get('/api/notifications/unread-count', [AdminNotificationController::class, 'getUnreadCount'])->name('notifications.unread-count');
     Route::get('/set-locale/{lang}', function ($lang) {
         if (in_array($lang, ['ar', 'en'])) {
             session(['locale' => $lang]);
@@ -88,10 +91,18 @@ $registerStorefront = function ($prefix = null) {
         Route::post('/register', [AuthController::class, 'register'])->name('register.post' . $suffix);
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout' . $suffix);
 
-        // Customer Account
+        // Customer Account & Portal
         Route::middleware(['auth'])->group(function () use ($suffix) {
-            Route::get('/account', [AuthController::class, 'account'])->name('account' . $suffix);
-            Route::post('/account/profile', [AuthController::class, 'updateProfile'])->name('account.profile' . $suffix);
+            Route::get('/account', [CustomerAccountController::class, 'index'])->name('account' . $suffix);
+            Route::post('/account/profile', [CustomerAccountController::class, 'updateProfile'])->name('account.profile' . $suffix);
+            Route::post('/account/password', [CustomerAccountController::class, 'changePassword'])->name('account.password' . $suffix);
+            Route::post('/account/orders/{order}/cancel', [CustomerAccountController::class, 'cancelOrder'])->name('account.orders.cancel' . $suffix);
+            Route::get('/account/orders/{order}/invoice', [CustomerAccountController::class, 'invoice'])->name('account.orders.invoice' . $suffix);
+            Route::post('/account/addresses', [CustomerAccountController::class, 'storeAddress'])->name('account.addresses.store' . $suffix);
+            Route::put('/account/addresses/{address}', [CustomerAccountController::class, 'updateAddress'])->name('account.addresses.update' . $suffix);
+            Route::delete('/account/addresses/{address}', [CustomerAccountController::class, 'deleteAddress'])->name('account.addresses.delete' . $suffix);
+            Route::post('/account/addresses/{address}/default/{type}', [CustomerAccountController::class, 'setDefaultAddress'])->name('account.addresses.default' . $suffix);
+            Route::post('/account/support', [CustomerAccountController::class, 'storeSupportTicket'])->name('account.support.store' . $suffix);
         });
     });
 };
@@ -101,4 +112,5 @@ $registerStorefront(null);
 
 // Register localized routes for Arabic (/ar/...)
 $registerStorefront('ar');
+
 

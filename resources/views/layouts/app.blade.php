@@ -31,6 +31,14 @@
             locale: '{{ LaravelLocalization::getCurrentLocale() }}'
         };
     </script>
+    @if(session('clear_client_cart') || !auth()->check())
+    <script>
+        try {
+            localStorage.removeItem('ebadah_cart');
+            localStorage.removeItem('maison_cart');
+        } catch(e) {}
+    </script>
+    @endif
     @stack('styles')
 </head>
 
@@ -161,6 +169,7 @@
                                 </svg>
                             </a>
                         @endauth
+
 
                         <!-- Theme Toggle -->
                         <button class="btn-icon theme-toggle-btn" id="theme-toggle" aria-label="Toggle Theme"
@@ -483,12 +492,17 @@
 
                 <div class="cart-drawer-header">
                     <h3 class="cart-drawer-title">{{ $currentLocale === 'ar' ? 'حقيبة التسوق' : 'Shopping Bag' }}</h3>
-                    <button id="cart-close-btn" class="btn-icon" aria-label="Close bag">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <path d="M18 6 6 18M6 6l12 12" />
-                        </svg>
-                    </button>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <button type="button" class="btn btn-ghost btn-sm" id="cart-clear-all-btn" onclick="window.clearCart()" style="font-size: 0.75rem; color: #ef4444; border: 1px solid rgba(239,68,68,0.25); border-radius: 4px; padding: 0.2rem 0.5rem; display: none;" title="{{ $currentLocale === 'ar' ? 'إفراغ كافة محتويات الحقيبة' : 'Empty shopping bag' }}">
+                            {{ $currentLocale === 'ar' ? 'إفراغ الحقيبة' : 'Clear Bag' }}
+                        </button>
+                        <button id="cart-close-btn" class="btn-icon" aria-label="Close bag">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M18 6 6 18M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Free Shipping Progress -->

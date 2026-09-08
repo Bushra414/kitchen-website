@@ -74,15 +74,17 @@ class AuthController extends Controller
 
         Auth::login($user);
 
+
         return redirect()->route('account')->with('success', app()->getLocale() === 'ar' ? 'تم إنشاء الحساب بنجاح! مرحبًا بك في شركة عباده' : 'Account created successfully! Welcome to Ebadah Company');
     }
 
     public function logout(Request $request)
     {
+        $request->session()->forget('cart');
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('home')->with('success', 'You have been signed out.');
+        return redirect()->route('home')->with('success', 'You have been signed out.')->with('clear_client_cart', true);
     }
 
     public function account()

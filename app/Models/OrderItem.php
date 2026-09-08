@@ -42,4 +42,17 @@ class OrderItem extends Model
     {
         return app()->getLocale() === 'ar' ? ($this->product_name_ar ?: $this->product_name_en) : ($this->product_name_en ?: $this->product_name_ar);
     }
+
+    public function getImageUrlAttribute(): string
+    {
+        if ($this->image) {
+            return str_starts_with($this->image, 'http') ? $this->image : asset($this->image);
+        }
+
+        if ($this->product && $this->product->image_url) {
+            return $this->product->image_url;
+        }
+
+        return 'https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=300&q=80';
+    }
 }

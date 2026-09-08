@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\AppNotification;
 use App\Models\Category;
 use App\Models\Deal;
 use App\Models\Order;
@@ -958,44 +957,6 @@ class DatabaseSeeder extends Seeder
                 'quantity' => 1,
                 'subtotal' => 2490.00,
                 'image' => $productModels[2]->image ?? null,
-            ]
-        );
-
-        // 9. Notifications for Admin Center
-        AppNotification::updateOrCreate(
-            ['title_en' => 'New Order #MC-2026-8801 Placed'],
-            [
-                'title_ar' => 'طلب شراء جديد #MC-2026-8801',
-                'type' => 'new_order',
-                'message_en' => 'Customer Tarek El-Gammal placed an order for EGP 6,210.00 (Visa/Mastercard).',
-                'message_ar' => 'قام العميل طارق الجمال بطلب شراء بقيمة ٦,٢١٠ جنيه (دفع ببطاقة بنكية).',
-                'link' => '/admin/orders/' . $order1->id,
-                'is_read' => false,
-            ]
-        );
-
-        AppNotification::updateOrCreate(
-            ['title_en' => 'Low Stock Warning: French Dutch Oven'],
-            [
-                'title_ar' => 'تنبيه مخزون منخفض: حلة حديد زهر فرنسية',
-                'type' => 'low_stock',
-                'message_en' => 'Heritage Cast Iron Dutch Oven (28cm) has 14 units remaining in inventory.',
-                'message_ar' => 'تبقى ١٤ قطعة فقط في المخزن من حلة الحديد الزهر الفرنسية الكلاسيكية.',
-                'link' => '/admin/products',
-                'is_read' => false,
-            ]
-        );
-
-        AppNotification::updateOrCreate(
-            ['title_en' => 'Flash Deal Expiring in 48 Hours'],
-            [
-                'title_ar' => 'عرض العراقة الفرنسية ينتهي خلال ٤٨ ساعة',
-                'type' => 'deal_expiring',
-                'message_en' => 'Foundry Heritage Week promotion discount is scheduled to conclude soon.',
-                'message_ar' => 'من المقرر انتهاء خصم أسبوع العراقة والحرفية الفرنسية قريباً.',
-                'link' => '/admin/deals',
-                'is_read' => true,
-                'read_at' => now()->subHours(6),
             ]
         );
 

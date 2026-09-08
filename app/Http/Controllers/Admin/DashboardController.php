@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AppNotification;
 use App\Models\Category;
 use App\Models\Deal;
 use App\Models\Order;
@@ -34,8 +33,6 @@ class DashboardController extends Controller
             ->sum('total');
 
         $recentOrders = Order::with('items.product')->latest()->take(8)->get();
-        $recentNotifications = AppNotification::latest()->take(6)->get();
-        $unreadNotificationsCount = AppNotification::where('is_read', false)->count();
 
         // Order status breakdown for purposeful Chart.js visual
         $orderStatusCounts = [
@@ -60,8 +57,6 @@ class DashboardController extends Controller
             'totalRevenue',
             'monthRevenue',
             'recentOrders',
-            'recentNotifications',
-            'unreadNotificationsCount',
             'orderStatusCounts'
         ));
     }

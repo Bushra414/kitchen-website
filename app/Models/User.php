@@ -2,6 +2,11 @@
 
 namespace App\Models;
 
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\ProductReview;
+use App\Models\SupportTicket;
+use App\Models\UserAddress;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -68,6 +73,38 @@ class User extends Authenticatable
     }
 
     /**
+     * Saved addresses in address book.
+     */
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class);
+    }
+
+    /**
+     * Default shipping address.
+     */
+    public function defaultShippingAddress(): ?UserAddress
+    {
+        return $this->addresses()->where('is_default_shipping', true)->first() ?? $this->addresses()->first();
+    }
+
+    /**
+     * Default billing address.
+     */
+    public function defaultBillingAddress(): ?UserAddress
+    {
+        return $this->addresses()->where('is_default_billing', true)->first() ?? $this->defaultShippingAddress();
+    }
+
+    /**
+     * Support tickets filed by this user.
+     */
+    public function supportTickets(): HasMany
+    {
+        return $this->hasMany(SupportTicket::class)->latest();
+    }
+
+    /**
      * Check if user has purchased the given product.
      */
     public function hasPurchasedProduct(int $productId): bool
@@ -87,3 +124,4 @@ class User extends Authenticatable
         return $this->reviews()->where('product_id', $productId)->first();
     }
 }
+

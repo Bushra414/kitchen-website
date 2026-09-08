@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -12,6 +11,9 @@ use Illuminate\Support\Str;
 
 class CheckoutController extends Controller
 {
+    /**
+     * Show simplified checkout page (Cash on Delivery only).
+     */
     public function index()
     {
         if (!auth()->check()) {
@@ -21,17 +23,25 @@ class CheckoutController extends Controller
                 : 'Please sign in to access your shopping bag and proceed to checkout.');
         }
 
-        return view('checkout');
+        $user = auth()->user();
+        $defaultAddress = $user->defaultShippingAddress();
+
+        return view('checkout', compact('user', 'defaultAddress'));
     }
 
+    /**
+     * Process checkout order submission strictly via Cash on Delivery (COD).
+     */
     public function process(Request $request)
     {
         if (!auth()->check()) {
             if ($request->ajax() || $request->wantsJson()) {
-                return response()->json(['error' => 'Authentication required'], 401);
+                return response()->json(['success' => false, 'message' => 'Authentication required'], 401);
             }
             return redirect()->to(loc_route('login'));
         }
+
+        $isAr = app()->getLocale() === 'ar';
 
         $validated = $request->validate([
             'customer_name' => 'required|string|max:255',
@@ -40,11 +50,15 @@ class CheckoutController extends Controller
             'shipping_address' => 'required|string|max:500',
             'city' => 'required|string|max:100',
             'governorate' => 'required|string|max:100',
-            'payment_method' => 'required|in:cod,card,meeza',
+            'payment_method' => 'required|in:cod',
             'items' => 'required|array|min:1',
             'items.*.id' => 'required|integer|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
             'notes' => 'nullable|string|max:500',
+        ], [
+            'payment_method.in' => $isAr ? 'طريقة الدفع المتاحة حالياً هي الدفع عند الاستلام فقط.' : 'The only accepted payment method at this time is Cash on Delivery.',
+            'items.required' => $isAr ? 'حقيبة التسوق فارغة.' : 'Your shopping bag is empty.',
+            'items.min' => $isAr ? 'يرجى إضافة منتج واحد على الأقل للمتابعة.' : 'Please add at least one item to proceed.',
         ]);
 
         try {
@@ -55,17 +69,27 @@ class CheckoutController extends Controller
 
             foreach ($validated['items'] as $cartItem) {
                 $product = Product::lockForUpdate()->find($cartItem['id']);
-                if (!$product) continue;
+                
+                if (!$product || !$product->is_active) {
+                    throw new \Exception($isAr 
+                        ? 'عذراً، أحد المنتجات في حقيبتك لم يعد متوفراً حالياً.' 
+                        : 'One of the items in your bag is no longer available.');
+                }
 
                 $qty = (int)$cartItem['quantity'];
-                $itemPrice = $product->effective_price;
+
+                if ($product->stock < $qty) {
+                    throw new \Exception($isAr 
+                        ? "عذراً، الكمية المتوفرة من '{$product->name_ar}' هي {$product->stock} فقط." 
+                        : "Sorry, only {$product->stock} units available for '{$product->name_en}'.");
+                }
+
+                $itemPrice = (float)$product->effective_price;
                 $itemSubtotal = $itemPrice * $qty;
                 $subtotal += $itemSubtotal;
 
-                // Decrement stock if available
-                if ($product->stock >= $qty) {
-                    $product->decrement('stock', $qty);
-                }
+                // Decrement stock
+                $product->decrement('stock', $qty);
 
                 $orderItemsData[] = [
                     'product_id' => $product->id,
@@ -79,13 +103,17 @@ class CheckoutController extends Controller
                 ];
             }
 
-            // Free shipping over EGP 1000 in Egypt
+            if (empty($orderItemsData) || $subtotal <= 0) {
+                throw new \Exception($isAr ? 'حقيبة التسوق لا تحتوي على عناصر صالحة للطلب.' : 'Your cart does not contain valid order items.');
+            }
+
+            // Free express shipping over EGP 1,000 in Egypt
             $shippingFee = $subtotal >= 1000 ? 0.00 : 75.00;
             $discount = 0.00;
             $total = $subtotal - $discount + $shippingFee;
 
             $order = Order::create([
-                'user_id' => auth()->id() ?? null,
+                'user_id' => auth()->id(),
                 'order_number' => 'MC-' . date('Y') . '-' . strtoupper(Str::random(5)),
                 'customer_name' => $validated['customer_name'],
                 'customer_email' => $validated['customer_email'],
@@ -97,8 +125,8 @@ class CheckoutController extends Controller
                 'discount' => $discount,
                 'shipping_fee' => $shippingFee,
                 'total' => $total,
-                'payment_method' => $validated['payment_method'],
-                'payment_status' => $validated['payment_method'] === 'card' ? 'paid' : 'pending',
+                'payment_method' => 'cod',
+                'payment_status' => 'pending',
                 'status' => 'pending',
                 'notes' => $validated['notes'] ?? null,
             ]);
@@ -108,38 +136,40 @@ class CheckoutController extends Controller
                 OrderItem::create($item);
             }
 
-            // Generate Admin System Notification
-            AppNotification::create([
-                'type' => 'new_order',
-                'title_en' => "New Order #{$order->order_number} received",
-                'title_ar' => "تم استلام طلب جديد #{$order->order_number}",
-                'message_en' => "{$order->customer_name} placed an order for EGP " . number_format($order->total, 2),
-                'message_ar' => "قام العميل {$order->customer_name} بطلب شراء بقيمة " . number_format($order->total, 2) . " ج.م",
-                'link' => "/admin/orders/{$order->id}",
-                'is_read' => false,
-            ]);
+            // Clear session cart upon successful order creation
+            $request->session()->forget('cart');
 
             DB::commit();
+
+            $redirectUrl = route('checkout.confirmed', $order->order_number);
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
                     'order_number' => $order->order_number,
-                    'redirect_url' => route('checkout.confirmed', $order->order_number),
+                    'redirect_url' => $redirectUrl,
+                    'clear_cart' => true,
                 ]);
             }
 
-            return redirect()->route('checkout.confirmed', $order->order_number);
+            return redirect()->to($redirectUrl);
 
         } catch (\Exception $e) {
             DB::rollBack();
+            
+            $errorMessage = $e->getMessage() ?: ($isAr ? 'حدث خطأ أثناء إتمام الطلب، يرجى المحاولة مرة أخرى.' : 'Unable to complete order. Please try again.');
+
             if ($request->ajax() || $request->wantsJson()) {
-                return response()->json(['success' => false, 'message' => 'Unable to place order: ' . $e->getMessage()], 422);
+                return response()->json(['success' => false, 'message' => $errorMessage], 422);
             }
-            return back()->with('error', 'Unable to place order. Please try again.');
+
+            return back()->withInput()->with('error', $errorMessage);
         }
     }
 
+    /**
+     * Show order confirmed receipt page.
+     */
     public function confirmed(string $order_number)
     {
         $order = Order::with('items.product')->where('order_number', $order_number)->firstOrFail();

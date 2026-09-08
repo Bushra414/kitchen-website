@@ -4,6 +4,7 @@ import Lenis from '@studio-freight/lenis';
 
 gsap.registerPlugin(ScrollTrigger);
 
+
 /* ============================================================
    1. LENIS SMOOTH SCROLL (STOREFRONT ONLY)
    ============================================================ */
@@ -192,6 +193,10 @@ function isCustomer() {
   return Boolean(auth && auth.isAuthenticated && !auth.isAdmin);
 }
 
+function getCsrfToken() {
+  return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
 function requireAuthPrompt(actionName) {
   const auth = window.EBADAH_AUTH || window.MAISON_AUTH;
   const isAr = (auth && auth.locale === 'ar') || document.documentElement.lang === 'ar';
@@ -206,29 +211,94 @@ function requireAuthPrompt(actionName) {
   }, 1200);
 }
 
+function sanitizePrice(val) {
+  if (typeof val === 'number' && !isNaN(val) && val > 0) return val;
+  if (!val) return 0;
+  const cleanStr = String(val).replace(/[^0-9.]/g, '');
+  const parsed = parseFloat(cleanStr);
+  return (!isNaN(parsed) && parsed > 0) ? parsed : 0;
+}
+
+function sanitizeItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const id = parseInt(item.id);
+  const price = sanitizePrice(item.price || item.effective_price);
+  const quantity = Math.max(1, parseInt(item.quantity) || 1);
+  const name = String(item.name || item.name_en || item.name_ar || '').trim();
+  const image = item.image || item.image_url || 'https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=120&q=80';
+  const sku = String(item.sku || '').trim();
+
+  if (!id || isNaN(id) || id <= 0 || !price || isNaN(price) || price <= 0 || !name) {
+    return null;
+  }
+
+  return { id, name, price, image, sku, quantity };
+}
+
 let cart = [];
 let wishlist = [];
 
-if (isCustomer()) {
-  try {
-    cart = JSON.parse(localStorage.getItem('ebadah_cart') || localStorage.getItem('maison_cart')) || [];
-    wishlist = JSON.parse(localStorage.getItem('ebadah_wishlist') || localStorage.getItem('maison_wishlist')) || [];
-  } catch (e) {
-    cart = [];
-    wishlist = [];
-  }
+// Initialize & strictly sanitize stored cart
+try {
+  const rawCart = JSON.parse(localStorage.getItem('ebadah_cart') || localStorage.getItem('maison_cart')) || [];
+  cart = Array.isArray(rawCart) ? rawCart.map(sanitizeItem).filter(Boolean) : [];
+
+  const rawWishlist = JSON.parse(localStorage.getItem('ebadah_wishlist') || localStorage.getItem('maison_wishlist')) || [];
+  wishlist = Array.isArray(rawWishlist) ? rawWishlist.map(sanitizeItem).filter(Boolean) : [];
+} catch (e) {
+  cart = [];
+  wishlist = [];
 }
 
-function saveCart() {
-  if (!isCustomer()) return;
-  localStorage.setItem('ebadah_cart', JSON.stringify(cart));
-  localStorage.setItem('maison_cart', JSON.stringify(cart));
+// If user is guest / not a customer, clear stored cart to enforce session-bound state
+if (!isCustomer()) {
+  cart = [];
+  try {
+    localStorage.removeItem('ebadah_cart');
+    localStorage.removeItem('maison_cart');
+  } catch (e) {}
+}
+
+function saveCartLocally() {
+  cart = cart.map(sanitizeItem).filter(Boolean);
+  if (isCustomer()) {
+    localStorage.setItem('ebadah_cart', JSON.stringify(cart));
+    localStorage.setItem('maison_cart', JSON.stringify(cart));
+  }
   renderCart();
   updateCheckoutSummary();
 }
 
+async function syncCartWithServer() {
+  if (!isCustomer()) return;
+  try {
+    const res = await fetch('/api/cart/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': getCsrfToken(),
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({ items: cart })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && Array.isArray(data.items)) {
+        cart = data.items.map(sanitizeItem).filter(Boolean);
+        localStorage.setItem('ebadah_cart', JSON.stringify(cart));
+        localStorage.setItem('maison_cart', JSON.stringify(cart));
+        renderCart();
+        updateCheckoutSummary();
+      }
+    }
+  } catch (err) {
+    console.warn('Cart server sync fallback:', err);
+  }
+}
+
 function saveWishlist() {
   if (!isCustomer()) return;
+  wishlist = wishlist.map(sanitizeItem).filter(Boolean);
   localStorage.setItem('ebadah_wishlist', JSON.stringify(wishlist));
   localStorage.setItem('maison_wishlist', JSON.stringify(wishlist));
   renderWishlist();
@@ -239,39 +309,96 @@ export function addToCart(product, quantity = 1) {
     requireAuthPrompt('cart');
     return;
   }
-  const existing = cart.find(item => item.id === product.id);
-  if (existing) {
-    existing.quantity += quantity;
-  } else {
-    cart.push({
-      id: product.id,
-      name: product.name || product.name_en,
-      price: Number(product.price || product.effective_price),
-      image: product.image || product.image_url,
-      sku: product.sku || '',
-      quantity: quantity
-    });
+
+  const cleanItem = sanitizeItem({
+    id: product.id,
+    name: product.name || product.name_en || product.name_ar,
+    price: product.price || product.effective_price,
+    image: product.image || product.image_url,
+    sku: product.sku || '',
+    quantity: quantity
+  });
+
+  if (!cleanItem) {
+    gooeyToast.error('Unable to add item: Invalid product data.');
+    return;
   }
-  saveCart();
-  gooeyToast.success(`Added ${product.name || product.name_en} to shopping bag.`);
+
+  const existing = cart.find(item => item.id === cleanItem.id);
+  if (existing) {
+    existing.quantity += cleanItem.quantity;
+  } else {
+    cart.push(cleanItem);
+  }
+
+  saveCartLocally();
+  syncCartWithServer();
+
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
+  gooeyToast.success(isAr ? `تمت إضافة "${cleanItem.name}" إلى حقيبة التسوق.` : `Added ${cleanItem.name} to shopping bag.`);
   openCartDrawer();
 }
 
-export function removeFromCart(productId) {
+export async function removeFromCart(productId) {
   if (!isCustomer()) return;
-  cart = cart.filter(item => item.id !== productId);
-  saveCart();
+  const numId = parseInt(productId);
+  const item = cart.find(i => i.id === numId);
+  const itemName = item ? item.name : 'Item';
+
+  cart = cart.filter(i => i.id !== numId);
+  saveCartLocally();
+
+  try {
+    await fetch(`/api/cart/item/${numId}/remove`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': getCsrfToken(),
+        'Accept': 'application/json',
+      }
+    });
+  } catch (e) {}
+
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
+  gooeyToast.info(isAr ? `تمت إزالة "${itemName}" من الحقيبة.` : `Removed ${itemName} from bag.`);
+}
+
+export async function clearCart() {
+  cart = [];
+  try {
+    localStorage.removeItem('ebadah_cart');
+    localStorage.removeItem('maison_cart');
+  } catch (e) {}
+
+  renderCart();
+  updateCheckoutSummary();
+
+  try {
+    await fetch('/api/cart/clear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': getCsrfToken(),
+        'Accept': 'application/json',
+      }
+    });
+  } catch (e) {}
+
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
+  gooeyToast.info(isAr ? 'تم إفراغ كافة محتويات حقيبة التسوق.' : 'Shopping bag cleared.');
 }
 
 export function updateCartQty(productId, delta) {
   if (!isCustomer()) return;
-  const item = cart.find(i => i.id === productId);
+  const numId = parseInt(productId);
+  const item = cart.find(i => i.id === numId);
   if (item) {
     item.quantity += delta;
     if (item.quantity <= 0) {
-      removeFromCart(productId);
+      removeFromCart(numId);
     } else {
-      saveCart();
+      saveCartLocally();
+      syncCartWithServer();
     }
   }
 }
@@ -281,19 +408,27 @@ export function toggleWishlist(product) {
     requireAuthPrompt('wishlist');
     return;
   }
-  const index = wishlist.findIndex(item => item.id === product.id);
+
+  const cleanItem = sanitizeItem({
+    id: product.id,
+    name: product.name || product.name_en || product.name_ar,
+    price: product.price || product.effective_price,
+    image: product.image || product.image_url,
+    sku: product.sku || '',
+    quantity: 1
+  });
+
+  if (!cleanItem) return;
+
+  const index = wishlist.findIndex(item => item.id === cleanItem.id);
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
+
   if (index > -1) {
     wishlist.splice(index, 1);
-    gooeyToast.info(`Removed ${product.name || product.name_en} from saved wishlist.`);
+    gooeyToast.info(isAr ? `تمت إزالة "${cleanItem.name}" من المفضلة.` : `Removed ${cleanItem.name} from saved wishlist.`);
   } else {
-    wishlist.push({
-      id: product.id,
-      name: product.name || product.name_en,
-      price: Number(product.price || product.effective_price),
-      image: product.image || product.image_url,
-      sku: product.sku || ''
-    });
-    gooeyToast.success(`Saved ${product.name || product.name_en} to wishlist.`);
+    wishlist.push(cleanItem);
+    gooeyToast.success(isAr ? `تم حفظ "${cleanItem.name}" في المفضلة.` : `Saved ${cleanItem.name} to wishlist.`);
   }
   saveWishlist();
 }
@@ -311,8 +446,11 @@ export function moveWishlistToBag() {
   });
   wishlist = [];
   saveWishlist();
-  saveCart();
-  gooeyToast.success('Moved all wishlist items to your shopping bag.');
+  saveCartLocally();
+  syncCartWithServer();
+
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
+  gooeyToast.success(isAr ? 'تم نقل كافة عناصر المفضلة إلى حقيبة التسوق.' : 'Moved all wishlist items to your shopping bag.');
   closeWishlistDrawer();
   openCartDrawer();
 }
@@ -326,15 +464,20 @@ function renderCart() {
     return;
   }
 
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
   const cartList = document.getElementById('cart-items-list');
   const subtotalEl = document.getElementById('cart-subtotal');
   const cartBadges = document.querySelectorAll('#nav-cart-count, #menu-cart-count');
   const shippingFill = document.getElementById('cart-shipping-fill');
   const shippingNotice = document.getElementById('cart-threshold-notice');
   const menuCartSubtotal = document.getElementById('menu-cart-subtotal');
+  const clearBtn = document.getElementById('cart-clear-all-btn');
 
-  const totalCount = cart.reduce((acc, item) => acc + item.quantity, 0);
-  const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+  // Filter and sanitize before rendering
+  cart = cart.map(sanitizeItem).filter(Boolean);
+
+  const totalCount = cart.reduce((acc, item) => acc + (parseInt(item.quantity) || 1), 0);
+  const subtotal = cart.reduce((acc, item) => acc + (sanitizePrice(item.price) * (parseInt(item.quantity) || 1)), 0);
 
   // Update Badges
   cartBadges.forEach(badge => {
@@ -342,18 +485,26 @@ function renderCart() {
     badge.style.display = totalCount > 0 ? 'inline-flex' : 'none';
   });
 
-  if (subtotalEl) subtotalEl.textContent = `EGP ${subtotal.toLocaleString('en-US')}`;
-  if (menuCartSubtotal) menuCartSubtotal.textContent = `EGP ${subtotal.toLocaleString('en-US')}`;
+  if (clearBtn) {
+    clearBtn.style.display = totalCount > 0 ? 'inline-flex' : 'none';
+  }
+
+  if (subtotalEl) subtotalEl.textContent = `EGP ${subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (menuCartSubtotal) menuCartSubtotal.textContent = `EGP ${subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   // Shipping Progress Bar (Free above 1000 EGP)
   if (shippingFill && shippingNotice) {
     const progress = Math.min(100, (subtotal / 1000) * 100);
     shippingFill.style.width = `${progress}%`;
     if (subtotal >= 1000) {
-      shippingNotice.textContent = '🎉 Complimentary express shipping in Egypt unlocked!';
+      shippingNotice.textContent = isAr 
+        ? '🎉 تهانينا! حصلت على شحن سريع مجاني داخل مصر' 
+        : '🎉 Complimentary express shipping in Egypt unlocked!';
     } else {
       const remaining = 1000 - subtotal;
-      shippingNotice.textContent = `Add EGP ${remaining.toLocaleString('en-US')} for complimentary shipping`;
+      shippingNotice.textContent = isAr 
+        ? `أضف ${remaining.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م للحصول على شحن مجاني`
+        : `Add EGP ${remaining.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} for complimentary shipping`;
     }
   }
 
@@ -363,8 +514,12 @@ function renderCart() {
     cartList.innerHTML = `
       <div style="text-align: center; padding: 3rem 1rem; color: var(--ink-3);">
         <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🛍</div>
-        <div style="font-weight: 600; color: var(--ink); margin-bottom: 0.25rem;">Your shopping bag is empty</div>
-        <div style="font-size: 0.8125rem;">Discover our heirloom cookware and add culinary essentials.</div>
+        <div style="font-weight: 600; color: var(--ink); margin-bottom: 0.25rem;">
+          ${isAr ? 'حقيبة التسوق فارغة' : 'Your shopping bag is empty'}
+        </div>
+        <div style="font-size: 0.8125rem;">
+          ${isAr ? 'اكتشف مجموعتنا المميزة من أدوات وأواني الطهي الفاخرة.' : 'Discover our heirloom cookware and add culinary essentials.'}
+        </div>
       </div>
     `;
     return;
@@ -372,17 +527,17 @@ function renderCart() {
 
   cartList.innerHTML = cart.map(item => `
     <div class="cart-item-row" style="display: flex; gap: 0.75rem; padding: 0.875rem 0; border-bottom: 1px solid var(--border-subtle); align-items: center;">
-      <img src="${item.image}" alt="${item.name}" style="width: 52px; height: 52px; object-fit: cover; border-radius: 0.5rem; background: var(--bg-alt);">
+      <img src="${item.image}" alt="${item.name}" onerror="this.src='https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=120&q=80'" style="width: 52px; height: 52px; object-fit: cover; border-radius: 0.5rem; background: var(--bg-alt);">
       <div style="flex: 1; min-width: 0;">
         <div style="font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink);">${item.name}</div>
-        <div class="tabular" style="font-size: 0.8125rem; color: var(--gold); font-weight: 600;">EGP ${item.price.toLocaleString('en-US')}</div>
+        <div class="tabular" style="font-size: 0.8125rem; color: var(--gold); font-weight: 600;">EGP ${sanitizePrice(item.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.35rem;">
-          <button class="cart-qty-btn" onclick="window.updateCartQty(${item.id}, -1)" style="width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.75rem;">−</button>
+          <button class="cart-qty-btn" onclick="window.updateCartQty(${item.id}, -1)" style="width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; cursor: pointer;">−</button>
           <span class="tabular" style="font-size: 0.8125rem; font-weight: 600;">${item.quantity}</span>
-          <button class="cart-qty-btn" onclick="window.updateCartQty(${item.id}, 1)" style="width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.75rem;">+</button>
+          <button class="cart-qty-btn" onclick="window.updateCartQty(${item.id}, 1)" style="width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; cursor: pointer;">+</button>
         </div>
       </div>
-      <button onclick="window.removeFromCart(${item.id})" class="btn-icon" aria-label="Remove item" style="width: 28px; height: 28px; color: var(--ink-3);">
+      <button onclick="window.removeFromCart(${item.id})" class="btn-icon" aria-label="Remove item" style="width: 28px; height: 28px; color: var(--ink-3); cursor: pointer;" title="${isAr ? 'حذف العنصر' : 'Remove item'}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
@@ -398,8 +553,11 @@ function renderWishlist() {
     return;
   }
 
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
   const wishlistList = document.getElementById('wishlist-items-list');
   const wishlistBadges = document.querySelectorAll('#nav-wishlist-count, #menu-wishlist-count');
+
+  wishlist = wishlist.map(sanitizeItem).filter(Boolean);
 
   wishlistBadges.forEach(badge => {
     badge.textContent = wishlist.length;
@@ -412,8 +570,12 @@ function renderWishlist() {
     wishlistList.innerHTML = `
       <div style="text-align: center; padding: 3rem 1rem; color: var(--ink-3);">
         <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">♡</div>
-        <div style="font-weight: 600; color: var(--ink); margin-bottom: 0.25rem;">Your wishlist is empty</div>
-        <div style="font-size: 0.8125rem;">Save your favorite culinary pieces to purchase later.</div>
+        <div style="font-weight: 600; color: var(--ink); margin-bottom: 0.25rem;">
+          ${isAr ? 'قائمة المفضلة فارغة' : 'Your wishlist is empty'}
+        </div>
+        <div style="font-size: 0.8125rem;">
+          ${isAr ? 'احفظ منتجاتك المفضلة للرجوع إليها وشرائها لاحقاً.' : 'Save your favorite culinary pieces to purchase later.'}
+        </div>
       </div>
     `;
     return;
@@ -421,54 +583,104 @@ function renderWishlist() {
 
   wishlistList.innerHTML = wishlist.map(item => `
     <div class="wishlist-item-row" style="display: flex; gap: 0.75rem; padding: 0.875rem 0; border-bottom: 1px solid var(--border-subtle); align-items: center;">
-      <img src="${item.image}" alt="${item.name}" style="width: 52px; height: 52px; object-fit: cover; border-radius: 0.5rem; background: var(--bg-alt);">
+      <img src="${item.image}" alt="${item.name}" onerror="this.src='https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=120&q=80'" style="width: 52px; height: 52px; object-fit: cover; border-radius: 0.5rem; background: var(--bg-alt);">
       <div style="flex: 1; min-width: 0;">
         <div style="font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink);">${item.name}</div>
-        <div class="tabular" style="font-size: 0.8125rem; color: var(--gold); font-weight: 600;">EGP ${item.price.toLocaleString('en-US')}</div>
+        <div class="tabular" style="font-size: 0.8125rem; color: var(--gold); font-weight: 600;">EGP ${sanitizePrice(item.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
       </div>
-      <button onclick="window.addToCart({id: ${item.id}, name: '${item.name.replace(/'/g, "\\'")}', price: ${item.price}, image: '${item.image}'})" class="btn btn-primary btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
-        Add +
+      <button onclick="window.addToCart({id: ${item.id}, name: '${item.name.replace(/'/g, "\\'")}', price: ${sanitizePrice(item.price)}, image: '${item.image}'})" class="btn btn-primary btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.6rem; cursor: pointer;">
+        ${isAr ? 'أضف +' : 'Add +'}
       </button>
-      <button onclick="window.toggleWishlist({id: ${item.id}, name: '${item.name.replace(/'/g, "\\'")}'})" class="btn-icon" aria-label="Remove" style="width: 28px; height: 28px; color: var(--ink-3);">
+      <button onclick="window.toggleWishlist({id: ${item.id}, name: '${item.name.replace(/'/g, "\\'")}'})" class="btn-icon" aria-label="Remove" style="width: 28px; height: 28px; color: var(--ink-3); cursor: pointer;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
   `).join('');
 }
 
-// Update Checkout Summary & Form Hidden Inputs
+// Update Checkout Summary & Form Hidden Inputs with Interactive Item Controls
 function updateCheckoutSummary() {
+  const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
   const checkoutList = document.getElementById('checkout-items-list');
   const checkoutHidden = document.getElementById('checkout-hidden-inputs');
   const subtotalEl = document.getElementById('checkout-subtotal');
   const shippingEl = document.getElementById('checkout-shipping');
   const totalEl = document.getElementById('checkout-total');
+  const submitBtn = document.getElementById('place-order-btn');
+  const clearBtn = document.getElementById('checkout-clear-btn');
 
   if (!checkoutList || !checkoutHidden) return;
 
-  const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-  const shippingFee = subtotal >= 1000 || subtotal === 0 ? 0 : 75;
+  // Sanitize
+  cart = cart.map(sanitizeItem).filter(Boolean);
+
+  const subtotal = cart.reduce((acc, item) => acc + (sanitizePrice(item.price) * (parseInt(item.quantity) || 1)), 0);
+  const shippingFee = (subtotal >= 1000 || subtotal === 0) ? 0 : 75;
   const total = subtotal + shippingFee;
 
-  if (subtotalEl) subtotalEl.textContent = `EGP ${subtotal.toLocaleString('en-US')}`;
-  if (shippingEl) shippingEl.textContent = shippingFee === 0 ? 'FREE' : `EGP ${shippingFee.toLocaleString('en-US')}`;
-  if (totalEl) totalEl.textContent = `EGP ${total.toLocaleString('en-US')}`;
+  if (clearBtn) {
+    clearBtn.style.display = cart.length > 0 ? 'inline-block' : 'none';
+  }
+
+  if (subtotalEl) {
+    subtotalEl.textContent = `EGP ${subtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  if (shippingEl) {
+    shippingEl.textContent = shippingFee === 0 
+      ? (isAr ? 'مجاني (طلب أكثر من ١,٠٠٠ ج.م)' : 'FREE (Orders over EGP 1,000)') 
+      : `EGP ${shippingFee.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  if (totalEl) {
+    totalEl.textContent = `EGP ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
 
   if (cart.length === 0) {
-    checkoutList.innerHTML = '<p style="color: var(--ink-3); text-align: center; padding: 1.5rem 0;">Your shopping bag is empty.</p>';
+    checkoutList.innerHTML = `
+      <div style="text-align: center; padding: 2.5rem 1rem; color: var(--ink-3);">
+        <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🛍</div>
+        <p style="font-weight: 600; color: var(--ink); margin-bottom: 0.25rem;">
+          ${isAr ? 'حقيبة التسوق فارغة حالياً' : 'Your shopping bag is empty'}
+        </p>
+        <p style="font-size: 0.8125rem; margin-bottom: 1rem;">
+          ${isAr ? 'يرجى إضافة منتجات إلى الحقيبة قبل تأكيد الطلب.' : 'Please add items to your bag before checking out.'}
+        </p>
+        <a href="${isAr ? '/ar/products' : '/products'}" class="btn btn-secondary btn-sm" style="display: inline-flex;">
+          ${isAr ? 'تصفح الكتالوج' : 'Browse Catalog'}
+        </a>
+      </div>
+    `;
     checkoutHidden.innerHTML = '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = '0.5';
+      submitBtn.style.cursor = 'not-allowed';
+    }
     return;
   }
 
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.style.opacity = '1';
+    submitBtn.style.cursor = 'pointer';
+  }
+
   checkoutList.innerHTML = cart.map(item => `
-    <div class="checkout-item-row">
-      <img src="${item.image}" alt="${item.name}" class="checkout-item-img">
+    <div class="checkout-item-row" style="display: flex; gap: 0.75rem; padding: 0.875rem 0; border-bottom: 1px solid var(--border-subtle); align-items: center;">
+      <img src="${item.image}" alt="${item.name}" onerror="this.src='https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=120&q=80'" class="checkout-item-img" style="width: 52px; height: 52px; object-fit: cover; border-radius: 0.5rem; background: var(--bg-alt);">
       <div style="flex: 1; min-width: 0;">
         <div style="font-weight: 600; font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink);">${item.name}</div>
-        <div style="font-size: 0.75rem; color: var(--ink-3);" class="tabular">Qty: ${item.quantity} × EGP ${item.price.toLocaleString('en-US')}</div>
+        <div style="font-size: 0.75rem; color: var(--ink-3);" class="tabular">
+          EGP ${sanitizePrice(item.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem;">
+          <button type="button" onclick="window.updateCartQty(${item.id}, -1)" style="width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; cursor: pointer;">−</button>
+          <span class="tabular" style="font-size: 0.8125rem; font-weight: 600; min-width: 1.25rem; text-align: center;">${item.quantity}</span>
+          <button type="button" onclick="window.updateCartQty(${item.id}, 1)" style="width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; cursor: pointer;">+</button>
+          <button type="button" onclick="window.removeFromCart(${item.id})" style="background: none; border: none; color: #ef4444; font-size: 0.75rem; margin-inline-start: 0.5rem; cursor: pointer;" title="${isAr ? 'حذف' : 'Remove'}">✕</button>
+        </div>
       </div>
-      <div class="tabular" style="font-weight: 600; font-size: 0.875rem;">
-        EGP ${(item.price * item.quantity).toLocaleString('en-US')}
+      <div class="tabular" style="font-weight: 700; font-size: 0.875rem; color: var(--ink);">
+        EGP ${(sanitizePrice(item.price) * (parseInt(item.quantity) || 1)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </div>
     </div>
   `).join('');
@@ -479,9 +691,71 @@ function updateCheckoutSummary() {
   `).join('');
 }
 
+// Intercept checkout form submission to handle AJAX order placement and double-submit prevention
+document.addEventListener('DOMContentLoaded', () => {
+  const checkoutForm = document.getElementById('checkout-form');
+  if (checkoutForm) {
+    checkoutForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      if (cart.length === 0) {
+        const isAr = (window.EBADAH_AUTH || window.MAISON_AUTH)?.locale === 'ar' || document.documentElement.lang === 'ar';
+        gooeyToast.warning(isAr ? 'حقيبة التسوق فارغة.' : 'Your shopping bag is empty.');
+        return;
+      }
+
+      const submitBtn = document.getElementById('place-order-btn');
+      const originalText = submitBtn ? submitBtn.innerHTML : '';
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = '0.7';
+        submitBtn.innerHTML = `<span>${document.documentElement.lang === 'ar' ? 'جاري تأكيد وتسجيل طلبك...' : 'Confirming your order...'}</span>`;
+      }
+
+      try {
+        const formData = new FormData(checkoutForm);
+        const res = await fetch(checkoutForm.action, {
+          method: 'POST',
+          body: formData,
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+          }
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          // Clear cart immediately on successful order placement
+          cart = [];
+          try {
+            localStorage.removeItem('ebadah_cart');
+            localStorage.removeItem('maison_cart');
+          } catch (e) {}
+          renderCart();
+
+          // Redirect to confirmation receipt page
+          window.location.href = data.redirect_url;
+        } else {
+          throw new Error(data.message || 'Unable to complete order.');
+        }
+      } catch (err) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.style.opacity = '1';
+          submitBtn.innerHTML = originalText;
+        }
+        gooeyToast.error(err.message || 'Order confirmation failed. Please check your details and try again.');
+      }
+    });
+  }
+});
+
 // Global scope attachments for inline onclick triggers
 window.addToCart = addToCart;
 window.removeFromCart = removeFromCart;
+window.clearCart = clearCart;
 window.updateCartQty = updateCartQty;
 window.toggleWishlist = toggleWishlist;
 window.moveWishlistToBag = moveWishlistToBag;
@@ -890,6 +1164,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderCart();
   renderWishlist();
   updateCheckoutSummary();
+  syncCartWithServer();
   updateNavbarOnScroll();
 });
 

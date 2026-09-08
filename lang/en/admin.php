@@ -25,7 +25,6 @@ return [
         'reviews' => 'Reviews & Ratings',
         'deals' => 'Deals & Discounts',
         'promo_codes' => 'Promo Codes',
-        'notification_center' => 'Notification Center',
         'live_storefront' => 'Live Storefront ↗',
     ],
 
@@ -384,17 +383,6 @@ return [
         'update_promo' => 'Update Promotion',
     ],
 
-    // Notifications
-    'notifications_page' => [
-        'title' => 'Notifications Center — Ebadah Company',
-        'page_title' => 'Notification Center',
-        'heading' => 'Store System Alerts',
-        'subheading' => 'Automated triggers for new orders, inventory thresholds, and expiring promotions.',
-        'mark_all_read' => 'Mark All as Read',
-        'view' => 'View',
-        'mark_read' => '✓ Read',
-        'no_notifications' => 'No notifications received.',
-    ],
 
     // Product Reviews
     'reviews' => [
