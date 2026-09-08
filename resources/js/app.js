@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from '@studio-freight/lenis';
+import { initFcm, requestNotificationPermission, refreshNotificationBell, markAllNotificationsRead, sendTestNotification } from './fcm';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1166,6 +1167,10 @@ document.addEventListener('DOMContentLoaded', () => {
   updateCheckoutSummary();
   syncCartWithServer();
   updateNavbarOnScroll();
+  initFcm();
+  if (isAdminPage) {
+    refreshNotificationBell();
+  }
 });
 
 /* ============================================================

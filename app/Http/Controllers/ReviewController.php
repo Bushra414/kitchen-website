@@ -44,6 +44,24 @@ class ReviewController extends Controller
             ]
         );
 
+        // Notify admins about the new review
+        try {
+            app(\App\Services\FcmService::class)->sendToAdmins(
+                "✦ New Product Review ({$review->rating}★)",
+                "{$user->name} reviewed \"{$product->name_en}\": \"" . \Illuminate\Support\Str::limit($review->comment ?: 'No comment provided', 60) . "\"",
+                [
+                    'type' => 'new_review',
+                    'product_id' => (string) $product->id,
+                    'review_id' => (string) $review->id,
+                    'rating' => (string) $review->rating,
+                ],
+                asset('favicon.ico'),
+                route('admin.reviews.index')
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("FCM Review notification dispatch failed: " . $e->getMessage());
+        }
+
         $isAr = app()->getLocale() === 'ar';
 
         $message = $isAr

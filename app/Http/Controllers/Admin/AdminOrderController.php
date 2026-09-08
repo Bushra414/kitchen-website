@@ -83,6 +83,37 @@ class AdminOrderController extends Controller
 
         $order->update($validated);
 
+        // Notify customer via FCM push if status changed and user exists
+        if ($oldStatus !== $order->status && $order->user) {
+            try {
+                $statusLabels = [
+                    'pending' => 'Pending Confirmation',
+                    'confirmed' => 'Confirmed & Approved',
+                    'processing' => 'Being Prepared & Packed',
+                    'shipped' => 'Shipped & Out for Delivery',
+                    'delivered' => 'Delivered Successfully',
+                    'cancelled' => 'Cancelled',
+                ];
+                $statusLabel = $statusLabels[$order->status] ?? ucfirst($order->status);
+
+                app(\App\Services\FcmService::class)->sendToUser(
+                    $order->user,
+                    "✦ Order #{$order->order_number} Update",
+                    "Your order status has been updated to: {$statusLabel}.",
+                    [
+                        'type' => 'order_status_update',
+                        'order_id' => (string) $order->id,
+                        'order_number' => $order->order_number,
+                        'status' => $order->status,
+                    ],
+                    asset('favicon.ico'),
+                    loc_route('account')
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("FCM Order status update dispatch failed: " . $e->getMessage());
+            }
+        }
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,

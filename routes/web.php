@@ -11,6 +11,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CustomerAccountController;
+use App\Http\Controllers\FcmController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
@@ -34,6 +35,13 @@ Route::prefix('api')->name('api.')->group(function () {
     Route::post('/cart/sync', [CartController::class, 'syncCart'])->name('cart.sync');
     Route::post('/cart/item/{productId}/remove', [CartController::class, 'removeItem'])->name('cart.item.remove');
     Route::post('/cart/clear', [CartController::class, 'clearCart'])->name('cart.clear');
+
+    // Firebase Cloud Messaging & Notifications API
+    Route::post('/fcm/register', [FcmController::class, 'register'])->name('fcm.register');
+    Route::post('/fcm/unregister', [FcmController::class, 'unregister'])->name('fcm.unregister');
+    Route::get('/notifications', [FcmController::class, 'getNotifications'])->name('notifications.get');
+    Route::post('/notifications/{id}/read', [FcmController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [FcmController::class, 'markAllRead'])->name('notifications.read-all');
 });
 
 // Admin Management Dashboard (Protected by Spatie Admin Role)
@@ -48,6 +56,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'setLocale'
     Route::patch('/orders/{id}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
     Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
     Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
+    Route::post('/fcm/test', [FcmController::class, 'testPush'])->name('fcm.test');
     Route::get('/set-locale/{lang}', function ($lang) {
         if (in_array($lang, ['ar', 'en'])) {
             session(['locale' => $lang]);

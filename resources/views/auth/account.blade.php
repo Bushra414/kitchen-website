@@ -152,6 +152,24 @@
                             </div>
                         </div>
 
+                        <!-- Push Notification Banner for Live Tracking -->
+                        <div class="cust-panel-card fcm-enable-btn" style="margin-top: 1.5rem; background: oklch(55% 0.22 25 / 0.05); border: 1px dashed var(--gold); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.25rem 1.5rem;">
+                            <div style="display: flex; align-items: center; gap: 1rem;">
+                                <span style="font-size: 1.75rem;">🔔</span>
+                                <div>
+                                    <div style="font-weight: 700; color: var(--ink); font-size: 0.9375rem;">
+                                        {{ $isAr ? 'تفعيل الإشعارات الفورية لحالة الطلبات' : 'Enable Real-Time Order Push Notifications' }}
+                                    </div>
+                                    <div style="font-size: 0.8125rem; color: var(--ink-3);">
+                                        {{ $isAr ? 'احصل على تحديثات مباشرة فور شحن وتوصيل طلباتك حتى لو كان المتصفح مغلقاً.' : 'Receive instant desktop/mobile alerts when your order is shipped or delivered.' }}
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="window.requestNotificationPermission()">
+                                <span>{{ $isAr ? 'تفعيل الإشعارات الآن' : 'Enable Push Alerts' }}</span>
+                            </button>
+                        </div>
+
                         <!-- Active Orders Callout if any -->
                         @if($activeOrdersCount > 0)
                             <div class="cust-panel-card" style="margin-top: 2rem; border-color: var(--gold);">

@@ -141,6 +141,24 @@ class CheckoutController extends Controller
 
             DB::commit();
 
+            // Trigger real-time FCM notification to store admins
+            try {
+                app(\App\Services\FcmService::class)->sendToAdmins(
+                    "✦ New Order #{$order->order_number}",
+                    "{$order->customer_name} placed an order for EGP " . number_format($order->total, 2) . " ({$order->items()->count()} items).",
+                    [
+                        'type' => 'new_order',
+                        'order_id' => (string) $order->id,
+                        'order_number' => $order->order_number,
+                        'total' => (string) $order->total,
+                    ],
+                    asset('favicon.ico'),
+                    route('admin.orders.show', $order->id)
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("FCM Order notification dispatch failed: " . $e->getMessage());
+            }
+
             $redirectUrl = route('checkout.confirmed', $order->order_number);
 
             if ($request->ajax() || $request->wantsJson()) {

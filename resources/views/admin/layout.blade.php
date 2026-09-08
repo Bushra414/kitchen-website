@@ -215,6 +215,58 @@
                 </div>
 
                 <div class="admin-topbar-actions">
+                    <!-- Real-Time Push Notification Bell -->
+                    <div class="admin-notif-wrapper" id="admin-notif-wrapper">
+                        <button type="button" class="btn-icon admin-notif-btn" id="admin-notif-btn" aria-label="Notifications" title="Live Store Notifications">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                            </svg>
+                            <span class="admin-notif-badge" id="admin-notif-badge">0</span>
+                        </button>
+
+                        <!-- Notification Floating Dropdown Panel -->
+                        <div class="admin-notif-dropdown" id="admin-notif-dropdown">
+                            <div class="admin-notif-header">
+                                <div class="admin-notif-header-title">
+                                    <span>{{ app()->getLocale() === 'ar' ? 'الإشعارات الفورية' : 'Live Notifications' }}</span>
+                                    <span style="font-size: 0.75rem; color: var(--gold); font-weight: 700;">✦ FCM</span>
+                                </div>
+                                <div class="admin-notif-actions">
+                                    <button type="button" class="admin-notif-action-btn" onclick="window.markAllNotificationsRead()">
+                                        {{ app()->getLocale() === 'ar' ? 'تحديد الكل كمقروء' : 'Mark all read' }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Notification List Container -->
+                            <div class="admin-notif-list" id="admin-notif-list">
+                                <!-- Dynamic notifications rendered via FCM JS -->
+                            </div>
+
+                            <!-- Empty State -->
+                            <div class="admin-notif-empty" id="admin-notif-empty">
+                                <div style="font-size: 1.75rem; margin-bottom: 0.35rem;">🔔</div>
+                                <div style="font-weight: 600; color: var(--ink); margin-bottom: 0.2rem;">
+                                    {{ app()->getLocale() === 'ar' ? 'لا توجد إشعارات جديدة' : 'No new notifications' }}
+                                </div>
+                                <div style="font-size: 0.75rem; color: var(--ink-3);">
+                                    {{ app()->getLocale() === 'ar' ? 'ستصلك التنبيهات الفورية فور تسجيل طلبات جديدة أو تقييمات' : 'Real-time alerts will appear here when orders or reviews arrive' }}
+                                </div>
+                            </div>
+
+                            <!-- Footer Actions: Test Push & Permission Trigger -->
+                            <div class="admin-notif-footer">
+                                <button type="button" class="btn btn-secondary btn-sm fcm-enable-btn" onclick="window.requestNotificationPermission()" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;">
+                                    <span>🔔 {{ app()->getLocale() === 'ar' ? 'تفعيل إشعارات المتصفح' : 'Enable Desktop Push' }}</span>
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="window.sendTestNotification()" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;">
+                                    <span>🚀 {{ app()->getLocale() === 'ar' ? 'إرسال تجريبي' : 'Test Push' }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Language Toggle Switcher -->
                     <a href="{{ route('admin.set-locale', app()->getLocale() === 'ar' ? 'en' : 'ar') }}" 
                         class="btn-icon admin-lang-btn" 
@@ -570,6 +622,42 @@
                     fetchDataTable(window.location.href, false, false);
                 }
             });
+        })();
+    </script>
+
+    <!-- Admin Notification Bell Dropdown Controller -->
+    <script>
+        (function() {
+            const notifBtn = document.getElementById('admin-notif-btn');
+            const notifDropdown = document.getElementById('admin-notif-dropdown');
+            const notifWrapper = document.getElementById('admin-notif-wrapper');
+
+            if (notifBtn && notifDropdown) {
+                notifBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const isShown = notifDropdown.classList.contains('show');
+                    if (isShown) {
+                        notifDropdown.classList.remove('show');
+                    } else {
+                        notifDropdown.classList.add('show');
+                        if (window.refreshNotificationBell) {
+                            window.refreshNotificationBell();
+                        }
+                    }
+                });
+
+                document.addEventListener('click', function(e) {
+                    if (notifWrapper && !notifWrapper.contains(e.target)) {
+                        notifDropdown.classList.remove('show');
+                    }
+                });
+
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && notifDropdown.classList.contains('show')) {
+                        notifDropdown.classList.remove('show');
+                    }
+                });
+            }
         })();
     </script>
 

@@ -123,5 +123,21 @@ class User extends Authenticatable
     {
         return $this->reviews()->where('product_id', $productId)->first();
     }
+
+    /**
+     * FCM push notification device tokens registered for this user.
+     */
+    public function fcmTokens(): HasMany
+    {
+        return $this->hasMany(FcmToken::class);
+    }
+
+    /**
+     * Push notification history for this user.
+     */
+    public function pushNotifications(): HasMany
+    {
+        return $this->hasMany(PushNotification::class)->latest();
+    }
 }
 

@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'firebase' => [
+        'project_id' => env('FIREBASE_PROJECT_ID', 'kitchen-store-47fe2'),
+        'credentials' => env('FIREBASE_CREDENTIALS', 'kitchen-store-47fe2-firebase-adminsdk-fbsvc-27f9e4242c.json'),
+    ],
+
 ];

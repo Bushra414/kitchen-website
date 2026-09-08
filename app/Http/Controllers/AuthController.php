@@ -74,6 +74,22 @@ class AuthController extends Controller
 
         Auth::login($user);
 
+        // Notify admins about new customer registration
+        try {
+            app(\App\Services\FcmService::class)->sendToAdmins(
+                "✦ New Customer Registration",
+                "{$user->name} ({$user->email}) just registered a new account.",
+                [
+                    'type' => 'new_customer',
+                    'user_id' => (string) $user->id,
+                    'email' => $user->email,
+                ],
+                asset('favicon.ico'),
+                route('admin.dashboard')
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("FCM Registration notification dispatch failed: " . $e->getMessage());
+        }
 
         return redirect()->route('account')->with('success', app()->getLocale() === 'ar' ? 'تم إنشاء الحساب بنجاح! مرحبًا بك في شركة عباده' : 'Account created successfully! Welcome to Ebadah Company');
     }
