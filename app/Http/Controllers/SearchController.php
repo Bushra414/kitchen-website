@@ -26,7 +26,6 @@ class SearchController extends Controller
                     ->orWhere('name_ar', 'LIKE', "%{$q}%")
                     ->orWhere('description_en', 'LIKE', "%{$q}%")
                     ->orWhere('description_ar', 'LIKE', "%{$q}%")
-                    ->orWhere('sku', 'LIKE', "%{$q}%")
                     ->orWhere('brand_en', 'LIKE', "%{$q}%")
                     ->orWhere('brand_ar', 'LIKE', "%{$q}%")
                     ->orWhere('material_en', 'LIKE', "%{$q}%")
@@ -87,28 +86,18 @@ class SearchController extends Controller
 
         // Filter: Price Range
         if ($request->filled('min_price')) {
-            $query->where(function ($pq) use ($request) {
-                $min = (float) $request->get('min_price');
-                $pq->where('price', '>=', $min)
-                   ->orWhere(function ($sp) use ($min) {
-                       $sp->whereNotNull('sale_price')->where('sale_price', '>=', $min);
-                   });
-            });
+            $query->where('sale_price', '>=', (float) $request->get('min_price'));
         }
 
         if ($request->filled('max_price')) {
-            $query->where(function ($pq) use ($request) {
-                $max = (float) $request->get('max_price');
-                $pq->where('price', '<=', $max)
-                   ->orWhere(function ($sp) use ($max) {
-                       $sp->whereNotNull('sale_price')->where('sale_price', '<=', $max);
-                   });
-            });
+            $query->where('sale_price', '<=', (float) $request->get('max_price'));
         }
 
-        // Filter: Sale
+        // Filter: Sale (Active Deal Promo Price)
         if ($request->boolean('sale')) {
-            $query->whereNotNull('sale_price')->whereColumn('sale_price', '<', 'price');
+            $query->whereNotNull('promo_price')
+                  ->where('promo_price', '>', 0)
+                  ->whereColumn('promo_price', '<', 'sale_price');
         }
 
         // Filter: In Stock Only
@@ -125,10 +114,9 @@ class SearchController extends Controller
         $sort = $request->get('sort', 'relevance');
         match ($sort) {
             'newest' => $query->latest('id'),
-            'price-asc' => $query->orderByRaw('COALESCE(sale_price, price) ASC'),
-            'price-desc' => $query->orderByRaw('COALESCE(sale_price, price) DESC'),
+            'price-asc' => $query->orderBy('sale_price', 'ASC'),
+            'price-desc' => $query->orderBy('sale_price', 'DESC'),
             'rating' => $query->orderByDesc('rating')->orderByDesc('review_count'),
-            'discount' => $query->whereNotNull('sale_price')->orderByRaw('((price - sale_price) / price) DESC'),
             default => $query->orderByDesc('is_featured')->latest('id'),
         };
 

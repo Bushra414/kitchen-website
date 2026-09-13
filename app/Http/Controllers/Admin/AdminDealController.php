@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Models\Product;
+use App\Services\DealService;
 use Illuminate\Http\Request;
 
 class AdminDealController extends Controller
 {
     public function index(Request $request)
     {
+        // Automatically sync promo prices to ensure expired deals are cleared
+        DealService::syncAllPromoPrices();
+
         $deals = Deal::with('products')->latest()->paginate(15)->withQueryString();
 
         if ($request->ajax()) {
@@ -65,6 +69,8 @@ class AdminDealController extends Controller
             $deal->products()->sync($validated['product_ids']);
         }
 
+        DealService::syncAllPromoPrices();
+
         return redirect()->route('admin.deals.index')->with('success', "Deal '{$deal->title_en}' created successfully.");
     }
 
@@ -111,6 +117,8 @@ class AdminDealController extends Controller
 
         $deal->products()->sync($validated['product_ids'] ?? []);
 
+        DealService::syncAllPromoPrices();
+
         return redirect()->route('admin.deals.index')->with('success', "Deal '{$deal->title_en}' updated successfully.");
     }
 
@@ -119,6 +127,9 @@ class AdminDealController extends Controller
         $deal = Deal::findOrFail($id);
         $deal->products()->detach();
         $deal->delete();
+
+        DealService::syncAllPromoPrices();
+
         return redirect()->route('admin.deals.index')->with('success', "Deal deleted successfully.");
     }
 }

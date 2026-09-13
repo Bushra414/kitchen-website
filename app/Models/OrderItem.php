@@ -53,6 +53,23 @@ class OrderItem extends Model
             return $this->product->image_url;
         }
 
-        return 'https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=300&q=80';
+        return 'https://images.unsplash.com/photo-1544233726-9f1d2b27be8b?auto=format&fit=crop&w=300&q=80';
+    }
+
+    /**
+     * Profit per unit for this ordered item (price - product purchase_price)
+     */
+    public function getUnitProfitAttribute(): float
+    {
+        $cost = (float) ($this->product?->purchase_price ?? 0);
+        return max(0, (float) $this->price - $cost);
+    }
+
+    /**
+     * Total profit for this order line item
+     */
+    public function getProfitAttribute(): float
+    {
+        return $this->unit_profit * (int) $this->quantity;
     }
 }

@@ -19,11 +19,12 @@ if (!function_exists('localized_url')) {
         $cleanPath = preg_replace('#^(ar|en)(/|$)#', '', $path);
         $cleanPath = trim((string)$cleanPath, '/');
 
-        if ($targetLocale === 'ar') {
-            return url('/ar' . ($cleanPath !== '' ? '/' . $cleanPath : '')) . $query;
+        if ($targetLocale === 'en') {
+            return url('/en' . ($cleanPath !== '' ? '/' . $cleanPath : '')) . $query;
         }
 
-        return url('/' . $cleanPath) . $query;
+        // Arabic explicit localized URL
+        return url('/ar' . ($cleanPath !== '' ? '/' . $cleanPath : '')) . $query;
     }
 }
 
@@ -45,22 +46,26 @@ if (!function_exists('loc_route')) {
     function loc_route(string $name, $parameters = []): string
     {
         $currentLocale = app()->getLocale();
-        $isAr = ($currentLocale === 'ar') || request()->is('ar') || request()->is('ar/*');
+        $isEn = ($currentLocale === 'en') || request()->is('en') || request()->is('en/*');
 
-        $targetName = $isAr ? "{$name}.ar" : $name;
+        if ($isEn) {
+            $targetName = "{$name}.en";
+            if (\Illuminate\Support\Facades\Route::has($targetName)) {
+                return route($targetName, $parameters);
+            }
 
-        if (\Illuminate\Support\Facades\Route::has($targetName)) {
-            return route($targetName, $parameters);
-        }
-
-        $base = route($name, $parameters);
-        if ($isAr) {
+            $base = route($name, $parameters);
             $parsed = parse_url($base);
             $path = ltrim($parsed['path'] ?? '', '/');
             $query = isset($parsed['query']) ? '?' . $parsed['query'] : '';
-            return url('/ar' . ($path !== '' ? '/' . $path : '')) . $query;
+            return url('/en' . ($path !== '' ? '/' . $path : '')) . $query;
         }
 
-        return $base;
+        // Arabic locale (either under legacy /ar or clean default root)
+        if ((request()->is('ar') || request()->is('ar/*')) && \Illuminate\Support\Facades\Route::has("{$name}.ar")) {
+            return route("{$name}.ar", $parameters);
+        }
+
+        return route($name, $parameters);
     }
 }

@@ -64,14 +64,21 @@ class ReviewController extends Controller
 
         $isAr = app()->getLocale() === 'ar';
 
-        $message = $isAr
-            ? 'شكراً لك! تم تسجيل تقييمك ورأيك بنجاح.'
-            : 'Thank you! Your rating and review have been submitted successfully.';
+        $starLabels = [
+            1 => $isAr ? 'تم تسجيل تقييمك (١★)' : 'Rating saved: 1★ (Poor)',
+            2 => $isAr ? 'تم تسجيل تقييمك (٢★)' : 'Rating saved: 2★ (Fair)',
+            3 => $isAr ? 'تم تسجيل تقييمك (٣★)' : 'Rating saved: 3★ (Good)',
+            4 => $isAr ? 'تم تسجيل تقييمك (٤★ ممتاز)' : 'Rating saved: 4★ (Great)',
+            5 => $isAr ? 'تم تسجيل تقييمك (٥★ استثنائي)' : 'Rating saved: 5★ (Exceptional)',
+        ];
+
+        $message = $starLabels[$review->rating] ?? ($isAr ? 'تم حفظ التقييم بنجاح.' : 'Rating saved successfully.');
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
+                'rating' => $review->rating,
                 'review' => $review,
                 'product_rating' => $product->fresh()->rating,
                 'review_count' => $product->fresh()->review_count,
@@ -126,7 +133,7 @@ class ReviewController extends Controller
     public function destroy(ProductReview $review)
     {
         $user = Auth::user();
-        abort_unless($review->user_id === $user->id || $user->hasRole('admin'), 403);
+        abort_unless($review->user_id === $user->id || $user->isAdmin(), 403);
 
         $review->delete();
 

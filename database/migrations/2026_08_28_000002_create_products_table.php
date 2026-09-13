@@ -17,11 +17,11 @@ return new class extends Migration
             $table->string('name_en');
             $table->string('name_ar');
             $table->string('slug')->unique();
-            $table->string('sku')->unique();
             $table->text('description_en')->nullable();
             $table->text('description_ar')->nullable();
-            $table->decimal('price', 10, 2);
-            $table->decimal('sale_price', 10, 2)->nullable();
+            $table->decimal('purchase_price', 10, 2)->default(0);
+            $table->decimal('sale_price', 10, 2)->default(0);
+            $table->decimal('promo_price', 10, 2)->nullable()->default(null);
             $table->string('material_en')->nullable();
             $table->string('material_ar')->nullable();
             $table->string('brand_en')->default('Ebadah Company');
@@ -32,8 +32,8 @@ return new class extends Migration
             $table->json('gallery')->nullable();
             $table->json('specs')->nullable();
             $table->integer('stock')->default(15);
-            $table->decimal('rating', 2, 1)->default(4.9);
-            $table->integer('review_count')->default(25);
+            $table->decimal('rating', 2, 1)->default(0);
+            $table->integer('review_count')->default(0);
             $table->boolean('is_featured')->default(false);
             $table->boolean('is_atelier')->default(false);
             $table->boolean('is_active')->default(true);

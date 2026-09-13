@@ -19,11 +19,11 @@ class Product extends Model
         'name_en',
         'name_ar',
         'slug',
-        'sku',
         'description_en',
         'description_ar',
-        'price',
+        'purchase_price',
         'sale_price',
+        'promo_price',
         'material_en',
         'material_ar',
         'brand_en',
@@ -42,8 +42,9 @@ class Product extends Model
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
+        'purchase_price' => 'decimal:2',
         'sale_price' => 'decimal:2',
+        'promo_price' => 'decimal:2',
         'rating' => 'decimal:1',
         'review_count' => 'integer',
         'stock' => 'integer',
@@ -60,9 +61,6 @@ class Product extends Model
         static::creating(function ($product) {
             if (empty($product->slug)) {
                 $product->slug = Str::slug($product->name_en) . '-' . Str::random(4);
-            }
-            if (empty($product->sku)) {
-                $product->sku = 'MC-' . strtoupper(Str::random(6));
             }
         });
     }
@@ -83,12 +81,17 @@ class Product extends Model
     }
 
     /**
-     * Recalculate and update the cached rating and review_count.
+     * Recalculate and update the cached rating and review_count in a single query.
      */
     public function recalculateRating(): void
     {
-        $count = $this->reviews()->count();
-        $avg = $count > 0 ? (float) $this->reviews()->avg('rating') : 0.0;
+        $stats = $this->reviews()
+            ->reorder()  // Remove default latest() order before aggregate
+            ->selectRaw('COUNT(*) as cnt, AVG(rating) as avg')
+            ->first();
+
+        $count = (int) ($stats->cnt ?? 0);
+        $avg = $count > 0 ? (float) ($stats->avg ?? 0.0) : 0.0;
 
         $this->updateQuietly([
             'rating' => round($avg, 1),
@@ -98,17 +101,25 @@ class Product extends Model
 
     /**
      * Get 5-star rating breakdown counts and percentages.
+     * Uses in-memory loaded reviews if available to eliminate extra DB queries.
      *
      * @return array<int, array{stars: int, count: int, percentage: int}>
      */
     public function getRatingBreakdownAttribute(): array
     {
-        $total = $this->reviews()->count();
-        $grouped = $this->reviews()
-            ->selectRaw('rating, count(*) as total')
-            ->groupBy('rating')
-            ->pluck('total', 'rating')
-            ->toArray();
+        if ($this->relationLoaded('reviews')) {
+            $reviews = $this->reviews;
+            $total = $reviews->count();
+            $grouped = $reviews->groupBy('rating')->map->count()->toArray();
+        } else {
+            $grouped = $this->reviews()
+                ->reorder()  // Remove default latest() order before aggregate groupBy
+                ->selectRaw('rating, count(*) as total')
+                ->groupBy('rating')
+                ->pluck('total', 'rating')
+                ->toArray();
+            $total = array_sum($grouped);
+        }
 
         $breakdown = [];
         for ($s = 5; $s >= 1; $s--) {
@@ -130,7 +141,7 @@ class Product extends Model
     public function getImageUrlAttribute(): string
     {
         if (empty($this->image)) {
-            return 'https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=700&q=80';
+            return 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=700&q=80';
         }
         if (Str::startsWith($this->image, ['http://', 'https://'])) {
             return $this->image;
@@ -139,19 +150,43 @@ class Product extends Model
     }
 
     /**
-     * Check if product is currently on sale
+     * Check if product is currently on sale via an active deal promo price
      */
     public function getIsOnSaleAttribute(): bool
     {
-        return $this->sale_price !== null && $this->sale_price < $this->price;
+        $promo = isset($this->attributes['promo_price']) && $this->attributes['promo_price'] !== null 
+            ? (float) $this->attributes['promo_price'] 
+            : null;
+        $sale = (float) ($this->attributes['sale_price'] ?? 0);
+
+        return $promo !== null && $promo > 0 && $sale > 0 && $promo < $sale;
     }
 
     /**
-     * Effective current price (sale price if on sale, otherwise regular price)
+     * Legacy price attribute accessor mapping to sale_price
+     */
+    public function getPriceAttribute(): float
+    {
+        return (float) ($this->attributes['sale_price'] ?? 0);
+    }
+
+    /**
+     * Legacy price attribute mutator mapping to sale_price
+     */
+    public function setPriceAttribute($value): void
+    {
+        $this->attributes['sale_price'] = $value;
+    }
+
+    /**
+     * Effective current selling price (uses promo_price if discounted on sale, otherwise sale_price)
      */
     public function getEffectivePriceAttribute(): float
     {
-        return $this->isOnSale ? (float) $this->sale_price : (float) $this->price;
+        if ($this->is_on_sale) {
+            return (float) $this->attributes['promo_price'];
+        }
+        return (float) ($this->attributes['sale_price'] ?? 0);
     }
 
     /**
@@ -159,10 +194,36 @@ class Product extends Model
      */
     public function getDiscountPercentageAttribute(): ?int
     {
-        if (!$this->isOnSale || $this->price <= 0) {
+        if (!$this->is_on_sale) {
             return null;
         }
-        return (int) round((($this->price - $this->sale_price) / $this->price) * 100);
+        $sale = (float) ($this->attributes['sale_price'] ?? 0);
+        $promo = (float) ($this->attributes['promo_price'] ?? 0);
+        if ($sale <= 0) {
+            return null;
+        }
+        $diff = $sale - $promo;
+        return max(1, (int) round(($diff / $sale) * 100));
+    }
+
+    /**
+     * Calculated normal profit per unit (effective selling price - purchase cost)
+     */
+    public function getProfitPerUnitAttribute(): float
+    {
+        $cost = (float) ($this->purchase_price ?? 0);
+        return max(0, (float) $this->effective_price - $cost);
+    }
+
+    /**
+     * Calculated profit margin percentage based on effective price
+     */
+    public function getProfitMarginPercentageAttribute(): ?int
+    {
+        if ($this->effective_price <= 0) {
+            return null;
+        }
+        return (int) round(($this->profit_per_unit / $this->effective_price) * 100);
     }
 
     /**

@@ -32,14 +32,15 @@ class AdminOrderController extends Controller
 
         $orders = $query->latest()->paginate(15)->withQueryString();
 
+        $rawCounts = Order::selectRaw('status, count(*) as count')->groupBy('status')->pluck('count', 'status')->toArray();
         $statusCounts = [
-            'all' => Order::count(),
-            'pending' => Order::where('status', 'pending')->count(),
-            'confirmed' => Order::where('status', 'confirmed')->count(),
-            'processing' => Order::where('status', 'processing')->count(),
-            'shipped' => Order::where('status', 'shipped')->count(),
-            'delivered' => Order::where('status', 'delivered')->count(),
-            'cancelled' => Order::where('status', 'cancelled')->count(),
+            'all' => array_sum($rawCounts),
+            'pending' => $rawCounts['pending'] ?? 0,
+            'confirmed' => $rawCounts['confirmed'] ?? 0,
+            'processing' => $rawCounts['processing'] ?? 0,
+            'shipped' => $rawCounts['shipped'] ?? 0,
+            'delivered' => $rawCounts['delivered'] ?? 0,
+            'cancelled' => $rawCounts['cancelled'] ?? 0,
         ];
 
         if ($request->ajax()) {
@@ -74,9 +75,17 @@ class AdminOrderController extends Controller
         if ($validated['status'] === 'shipped' && !$order->shipped_at) {
             $validated['shipped_at'] = now();
         }
-        if ($validated['status'] === 'delivered' && !$order->delivered_at) {
-            $validated['delivered_at'] = now();
+
+        // When status is delivered: complete delivery and auto-settle COD / transaction payment
+        if ($validated['status'] === 'delivered') {
+            if (!$order->delivered_at) {
+                $validated['delivered_at'] = now();
+            }
+            if (empty($validated['payment_status']) || $validated['payment_status'] === 'pending') {
+                $validated['payment_status'] = 'paid';
+            }
         }
+
         if ($validated['status'] === 'cancelled' && !$order->cancelled_at) {
             $validated['cancelled_at'] = now();
         }
@@ -84,27 +93,35 @@ class AdminOrderController extends Controller
         $order->update($validated);
 
         // Notify customer via FCM push if status changed and user exists
-        if ($oldStatus !== $order->status && $order->user) {
+        if (($oldStatus !== $order->status || $order->isCompleted()) && $order->user) {
             try {
-                $statusLabels = [
-                    'pending' => 'Pending Confirmation',
-                    'confirmed' => 'Confirmed & Approved',
-                    'processing' => 'Being Prepared & Packed',
-                    'shipped' => 'Shipped & Out for Delivery',
-                    'delivered' => 'Delivered Successfully',
-                    'cancelled' => 'Cancelled',
-                ];
-                $statusLabel = $statusLabels[$order->status] ?? ucfirst($order->status);
+                if ($order->isCompleted()) {
+                    $notifTitle = "✦ Order #{$order->order_number} Completed & Settled";
+                    $notifBody = "Your order has been delivered and payment transaction settled in full. Thank you for choosing Ebadah Company!";
+                } else {
+                    $statusLabels = [
+                        'pending' => 'Pending Confirmation',
+                        'confirmed' => 'Confirmed & Approved',
+                        'processing' => 'Being Prepared & Packed',
+                        'shipped' => 'Shipped & Out for Delivery',
+                        'delivered' => 'Delivered Successfully',
+                        'cancelled' => 'Cancelled',
+                    ];
+                    $statusLabel = $statusLabels[$order->status] ?? ucfirst($order->status);
+                    $notifTitle = "✦ Order #{$order->order_number} Update";
+                    $notifBody = "Your order status has been updated to: {$statusLabel}.";
+                }
 
                 app(\App\Services\FcmService::class)->sendToUser(
                     $order->user,
-                    "✦ Order #{$order->order_number} Update",
-                    "Your order status has been updated to: {$statusLabel}.",
+                    $notifTitle,
+                    $notifBody,
                     [
                         'type' => 'order_status_update',
                         'order_id' => (string) $order->id,
                         'order_number' => $order->order_number,
                         'status' => $order->status,
+                        'is_completed' => $order->isCompleted() ? '1' : '0',
                     ],
                     asset('favicon.ico'),
                     loc_route('account')

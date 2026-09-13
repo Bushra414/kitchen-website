@@ -70,8 +70,7 @@
                                     alt="{{ $item->product_name }}" class="confirmed-item-img">
                                 <div class="confirmed-item-info">
                                     <h5 class="confirmed-item-title">{{ $item->product_name }}</h5>
-                                    <span class="confirmed-item-sku tabular">SKU: {{ $item->sku }} · Qty:
-                                        {{ $item->quantity }}</span>
+                                    <span class="confirmed-item-sku tabular">{{ app()->getLocale() === 'ar' ? 'الكمية:' : 'Qty:' }} {{ $item->quantity }}</span>
                                 </div>
                                 <div class="confirmed-item-price tabular">
                                     EGP {{ number_format($item->subtotal, 2) }}

@@ -3,15 +3,15 @@
 return [
 
     'supportedLocales' => [
-        'en' => ['name' => 'English', 'script' => 'Latn', 'native' => 'English', 'regional' => 'en_GB'],
         'ar' => ['name' => 'Arabic',  'script' => 'Arab', 'native' => 'العربية', 'regional' => 'ar_EG', 'dir' => 'rtl'],
+        'en' => ['name' => 'English', 'script' => 'Latn', 'native' => 'English', 'regional' => 'en_GB'],
     ],
 
     'useAcceptLanguageHeader' => false,
 
     'hideDefaultLocaleInURL' => true,
 
-    'localesOrder' => ['en', 'ar'],
+    'localesOrder' => ['ar', 'en'],
 
     'localesMapping' => [],
 

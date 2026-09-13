@@ -31,7 +31,6 @@
                             <tr>
                                 <th style="width: 50px;">{{ __('admin.orders.th_item') }}</th>
                                 <th>{{ __('admin.orders.th_product_name') }}</th>
-                                <th>{{ __('admin.orders.th_sku') }}</th>
                                 <th>{{ __('admin.orders.th_unit_price') }}</th>
                                 <th>{{ __('admin.orders.th_quantity') }}</th>
                                 <th style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }};">{{ __('admin.orders.th_subtotal') }}</th>
@@ -50,10 +49,6 @@
                                         <div
                                             style="font-size: 0.75rem; color: var(--ink-3); font-family: 'Cairo', sans-serif;">
                                             {{ $item->product_name_ar }}</div>
-                                    </td>
-                                    <td>
-                                        <span class="tabular"
-                                            style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--gold);">{{ $item->sku }}</span>
                                     </td>
                                     <td class="tabular">EGP {{ number_format($item->price, 2) }}</td>
                                     <td class="tabular">{{ $item->quantity }}</td>
@@ -100,6 +95,20 @@
             <!-- Right: Status Update & Customer Profile -->
             <div class="admin-panel-column" style="flex: 1; display: flex; flex-direction: column; gap: 1.5rem;">
 
+                <!-- Transaction Completion Banner -->
+                @if($order->isCompleted())
+                    <div style="padding: 1rem 1.25rem; border-radius: 0.75rem; background: oklch(68% 0.14 140 / 0.15); border: 1px solid #10b981; color: var(--ink); font-size: 0.875rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <span style="font-size: 1.25rem; color: #10b981;">✓</span>
+                            <div>
+                                <div style="font-weight: 700;">{{ app()->getLocale() === 'ar' ? 'اكتمل التوصيل والمعاملة المالية بنجاح' : 'Delivery & Transaction Completed' }}</div>
+                                <div style="font-size: 0.75rem; color: var(--ink-3);">{{ app()->getLocale() === 'ar' ? 'تم تسليم الشحنة وتحصيل وسداد كامل القيمة' : 'Delivered & full payment settled in full.' }}</div>
+                            </div>
+                        </div>
+                        <span class="badge badge-success" style="font-size: 0.75rem;">{{ app()->getLocale() === 'ar' ? 'مسدد ومكتمل' : 'Settled' }}</span>
+                    </div>
+                @endif
+
                 <!-- Update Order Status Panel -->
                 <div class="admin-panel">
                     <h3 class="admin-panel-title" style="margin-bottom: 1.25rem;">{{ __('admin.orders.update_status_heading') }}</h3>
@@ -107,6 +116,12 @@
                     <form method="POST" action="{{ route('admin.orders.status', $order->id) }}">
                         @csrf
                         @method('PATCH')
+
+                        @if(!$order->isCompleted())
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="completeDeliveryAndTransaction()" style="width: 100%; margin-bottom: 1rem; border-color: #10b981; color: #10b981; font-weight: 600; padding: 0.6rem;">
+                                <span>✓ {{ app()->getLocale() === 'ar' ? 'إتمام التوصيل والمعاملة (توصيل + دفع)' : 'Complete Delivery & Transaction (1-Click)' }}</span>
+                            </button>
+                        @endif
 
                         <div class="form-group">
                             <label class="form-label" for="status">{{ __('admin.orders.fulfillment_status') }}</label>
@@ -135,6 +150,18 @@
                         </button>
                     </form>
                 </div>
+
+                <script>
+                    function completeDeliveryAndTransaction() {
+                        const statusSelect = document.getElementById('status');
+                        const paySelect = document.getElementById('payment_status');
+                        if (statusSelect) statusSelect.value = 'delivered';
+                        if (paySelect) paySelect.value = 'paid';
+                        if (statusSelect && statusSelect.form) {
+                            statusSelect.form.submit();
+                        }
+                    }
+                </script>
 
                 <!-- Customer Destination Profile -->
                 <div class="admin-panel">

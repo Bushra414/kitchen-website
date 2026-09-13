@@ -67,35 +67,135 @@
                 </div>
 
                 <!-- Right: Layered Haute Cuisine Visual Composition -->
+                @php
+                    $isAr = app()->getLocale() === 'ar';
+
+                    // Find first active currently running deal with products, or any active deal
+                    $heroDeal = $activeDeals->first(fn($d) => $d->products->isNotEmpty()) ?? $activeDeals->first();
+                    $heroPromo = $activePromotions->first();
+                    $heroFeaturedProduct = $heroDeal?->products->first();
+
+                    $hasActiveDeal = !empty($heroDeal);
+                    $hasActivePromo = !$hasActiveDeal && !empty($heroPromo);
+
+                    if ($hasActiveDeal) {
+                        $heroMainImg = $heroFeaturedProduct?->image_url ?? 'https://cdn.sanity.io/images/fr9flhkd/main/0a4e2d29a6f3441a0d7d661fe8d9f99b4a910cfe-1500x1500.jpg?auto=format&q=75&w=3840';
+                        $heroImgAlt = $heroFeaturedProduct ? $heroFeaturedProduct->name : $heroDeal->title;
+                        $heroLink = $heroFeaturedProduct ? loc_route('products.show', $heroFeaturedProduct->slug) : loc_route('products.index');
+                    } elseif ($hasActivePromo) {
+                        $heroMainImg = $heroPromo->banner_image ? $heroPromo->banner_image_url : 'https://cdn.sanity.io/images/fr9flhkd/main/0a4e2d29a6f3441a0d7d661fe8d9f99b4a910cfe-1500x1500.jpg?auto=format&q=75&w=3840';
+                        $heroImgAlt = $heroPromo->title;
+                        $heroLink = $heroPromo->target_url ?: loc_route('products.index');
+                    } else {
+                        $heroMainImg = 'https://cdn.sanity.io/images/fr9flhkd/main/0a4e2d29a6f3441a0d7d661fe8d9f99b4a910cfe-1500x1500.jpg?auto=format&q=75&w=3840';
+                        $heroImgAlt = 'Artisanal French Dutch Oven on kitchen hearth';
+                        $heroLink = null;
+                    }
+                @endphp
+
                 <div class="hero-visual-card reveal-scale">
-                    <div class="hero-img-wrap hover-lift">
-                        <img src="https://cdn.sanity.io/images/fr9flhkd/main/0a4e2d29a6f3441a0d7d661fe8d9f99b4a910cfe-1500x1500.jpg?auto=format&q=75&w=3840"
-                            alt="Artisanal French Dutch Oven on kitchen hearth" class="hero-main-img" fetchpriority="high">
+                    @if ($heroLink)
+                        <a href="{{ $heroLink }}" class="hero-img-wrap hover-lift" style="display: block; text-decoration: none;" aria-label="{{ $heroImgAlt }}">
+                    @else
+                        <div class="hero-img-wrap hover-lift">
+                    @endif
+
+                        <img src="{{ $heroMainImg }}"
+                            alt="{{ $heroImgAlt }}" class="hero-main-img" fetchpriority="high">
                         <div class="hero-img-overlay"></div>
 
-                        <!-- Floating Spec Card -->
-                        <div class="hero-floating-card">
-                            <div class="hero-floating-icon">✦</div>
-                            <div>
-                                <div
-                                    style="font-family: var(--font-mono); font-size: 0.6875rem; color: var(--gold); text-transform: uppercase;">
-                                    {{ app()->getLocale() === 'ar' ? 'التحفة المميزة' : 'Featured Masterpiece' }}</div>
-                                <h3
-                                    style="font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; color: var(--ink); margin-bottom: 0.125rem;">
-                                    {{ app()->getLocale() === 'ar' ? 'حلة حديد زهر فرنسية ٢٨ سم' : 'Cast Iron Dutch Oven 28cm' }}
-                                </h3>
-                                <p style="font-size: 0.75rem; color: var(--ink-3); margin: 0;">
-                                    {{ app()->getLocale() === 'ar' ? 'مينا معدنية نقية ثلاثية الطبقات' : 'Triple-vitrified French mineral enamel' }}
-                                </p>
+                        @if ($hasActiveDeal)
+                            <!-- Floating Flash Deal Spec Card -->
+                            <div class="hero-floating-card">
+                                <div class="hero-floating-icon" style="background: var(--terracotta); color: #fff;">🔥</div>
+                                <div style="flex: 1; min-width: 0;">
+                                    <div
+                                        style="font-family: var(--font-mono); font-size: 0.6875rem; color: var(--gold); text-transform: uppercase;">
+                                        ✦ {{ $heroDeal->badge ?: ($isAr ? 'عرض خاص ومحدود' : 'Limited Flash Deal') }}</div>
+                                    <h3
+                                        style="font-family: var(--font-display); font-size: 1.125rem; font-weight: 700; color: var(--ink); margin: 0.125rem 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        {{ $heroDeal->title }}
+                                    </h3>
+                                    @if ($heroFeaturedProduct)
+                                        <div style="font-size: 0.8125rem; display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap;">
+                                            <span style="font-weight: 700; color: var(--gold);" class="tabular">EGP {{ number_format($heroFeaturedProduct->effective_price, 0) }}</span>
+                                            <span style="text-decoration: line-through; color: var(--ink-3); font-size: 0.75rem;" class="tabular">EGP {{ number_format($heroFeaturedProduct->sale_price, 0) }}</span>
+                                            <span class="badge badge-sale" style="font-size: 0.6875rem; padding: 0.1rem 0.35rem;">
+                                                {{ $heroDeal->discount_type === 'percentage' ? '-' . $heroDeal->discount_value . '%' : ($isAr ? '-' . $heroDeal->discount_value . ' ج.م' : '-' . $heroDeal->discount_value . ' EGP') }}
+                                            </span>
+                                        </div>
+                                    @else
+                                        <p style="font-size: 0.75rem; color: var(--ink-3); margin: 0;">
+                                            {{ $heroDeal->description ?: ($isAr ? 'خصم استثنائي لفترة محدودة' : 'Exclusive discount for a limited time') }}
+                                        </p>
+                                    @endif
+                                </div>
                             </div>
-                        </div>
 
-                        <!-- Floating Guarantee Badge -->
-                        <div class="hero-guarantee-pill">
-                            <span>🔒
-                                {{ app()->getLocale() === 'ar' ? 'شحن سريع مجاني فوق ١,٠٠٠ ج.م' : 'Express Dispatch Across Egypt' }}</span>
+                            <!-- Floating Deal Badge Pill -->
+                            <div class="hero-guarantee-pill hero-deal-pill">
+                                <span>🔥 {{ $heroDeal->discount_type === 'percentage' ? $heroDeal->discount_value . '% ' . ($isAr ? 'خصم' : 'OFF') : ($isAr ? 'وفر ' . $heroDeal->discount_value . ' ج.م' : 'SAVE ' . $heroDeal->discount_value . ' EGP') }}</span>
+                            </div>
+
+                        @elseif ($hasActivePromo)
+                            <!-- Floating Promo Code Card -->
+                            <div class="hero-floating-card">
+                                <div class="hero-floating-icon" style="background: var(--gold); color: #fff;">🎟️</div>
+                                <div style="flex: 1; min-width: 0;">
+                                    <div
+                                        style="font-family: var(--font-mono); font-size: 0.6875rem; color: var(--gold); text-transform: uppercase;">
+                                        ✦ {{ $isAr ? 'كوبون خصم حصري' : 'Exclusive Promo Code' }}</div>
+                                    <h3
+                                        style="font-family: var(--font-display); font-size: 1.125rem; font-weight: 700; color: var(--ink); margin: 0.125rem 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        {{ $heroPromo->title }}
+                                    </h3>
+                                    <p style="font-size: 0.75rem; color: var(--ink-3); margin: 0 0 0.25rem;">
+                                        {{ $heroPromo->subtitle ?: ($isAr ? 'استمتع بالخصم عند إتمام الطلب' : 'Apply coupon code at checkout') }}
+                                    </p>
+                                    @if ($heroPromo->code)
+                                        <div style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--gold); display: inline-flex; align-items: center; gap: 0.35rem; background: var(--bg); padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px dashed var(--gold);">
+                                            <span>{{ $heroPromo->code }}</span>
+                                            <span style="font-size: 0.6875rem; color: var(--ink-3); font-weight: 400;">(-{{ $heroPromo->discount_percent ?? 10 }}%)</span>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <!-- Floating Promo Badge Pill -->
+                            <div class="hero-guarantee-pill hero-deal-pill">
+                                <span>✨ {{ $heroPromo->code ? $heroPromo->code . ' (' . ($heroPromo->discount_percent ?? 10) . '% OFF)' : ($isAr ? 'عرض ترويجي' : 'Special Offer') }}</span>
+                            </div>
+
+                        @else
+                            <!-- Default Floating Spec Card (As-is when no deals or promos are active) -->
+                            <div class="hero-floating-card">
+                                <div class="hero-floating-icon">✦</div>
+                                <div>
+                                    <div
+                                        style="font-family: var(--font-mono); font-size: 0.6875rem; color: var(--gold); text-transform: uppercase;">
+                                        {{ $isAr ? 'التحفة المميزة' : 'Featured Masterpiece' }}</div>
+                                    <h3
+                                        style="font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; color: var(--ink); margin-bottom: 0.125rem;">
+                                        {{ $isAr ? 'حلة حديد زهر فرنسية ٢٨ سم' : 'Cast Iron Dutch Oven 28cm' }}
+                                    </h3>
+                                    <p style="font-size: 0.75rem; color: var(--ink-3); margin: 0;">
+                                        {{ $isAr ? 'مينا معدنية نقية ثلاثية الطبقات' : 'Triple-vitrified French mineral enamel' }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Default Floating Guarantee Badge -->
+                            <div class="hero-guarantee-pill">
+                                <span>🔒
+                                    {{ $isAr ? 'شحن سريع مجاني فوق ١,٠٠٠ ج.م' : 'Express Dispatch Across Egypt' }}</span>
+                            </div>
+                        @endif
+
+                    @if ($heroLink)
+                        </a>
+                    @else
                         </div>
-                    </div>
+                    @endif
                 </div>
 
             </div>
@@ -131,19 +231,42 @@
                         'bento-large',
                     ];
                 @endphp
-                @foreach ($categories as $idx => $cat)
-                    <a href="{{ loc_route('products.index', ['cat' => $cat->slug]) }}"
-                        class="bento-card {{ $bentoLayoutClasses[$idx % count($bentoLayoutClasses)] }} hover-lift"
-                        aria-label="{{ $cat->name }}">
-                        <img src="{{ $cat->image ?? 'https://images.unsplash.com/photo-1544233726-9f1d2b27be8b?auto=format&fit=crop&w=800&q=80' }}"
-                            alt="{{ $cat->name }}" class="bento-card-bg" loading="lazy">
+                @foreach ($categories as $cat)
+                    @php
+                        $isAr = app()->getLocale() === 'ar';
+                        if (is_object($cat)) {
+                            $catSlug = (string) ($cat->slug ?? '');
+                            $catName = (string) ($cat->name ?? ($isAr ? ($cat->name_ar ?? $cat->name_en ?? '') : ($cat->name_en ?? $cat->name_ar ?? '')));
+                            $catImg = is_string($cat->image ?? null) ? $cat->image : null;
+                            $catBadge = is_string($cat->badge ?? null) ? $cat->badge : null;
+                            $catDesc = (string) ($cat->description ?? ($isAr ? ($cat->description_ar ?? $cat->description_en ?? '') : ($cat->description_en ?? $cat->description_ar ?? '')));
+                        } elseif (is_array($cat)) {
+                            $catSlug = (string) ($cat['slug'] ?? '');
+                            $catName = (string) ($isAr ? ($cat['name_ar'] ?? $cat['name_en'] ?? $cat['name'] ?? '') : ($cat['name_en'] ?? $cat['name_ar'] ?? $cat['name'] ?? ''));
+                            $catImg = isset($cat['image']) && is_string($cat['image']) ? $cat['image'] : null;
+                            $catBadge = $isAr ? ($cat['badge_ar'] ?? $cat['badge_en'] ?? $cat['badge'] ?? null) : ($cat['badge_en'] ?? $cat['badge_ar'] ?? $cat['badge'] ?? null);
+                            $catBadge = is_string($catBadge) ? $catBadge : null;
+                            $catDesc = (string) ($isAr ? ($cat['description_ar'] ?? $cat['description_en'] ?? $cat['description'] ?? '') : ($cat['description_en'] ?? $cat['description_ar'] ?? $cat['description'] ?? ''));
+                        } else {
+                            $catSlug = (string) $cat;
+                            $catName = (string) $cat;
+                            $catImg = null;
+                            $catBadge = null;
+                            $catDesc = '';
+                        }
+                    @endphp
+                    <a href="{{ loc_route('products.index', ['cat' => $catSlug]) }}"
+                        class="bento-card {{ $bentoLayoutClasses[$loop->index % count($bentoLayoutClasses)] }} hover-lift"
+                        aria-label="{{ $catName }}">
+                        <img src="{{ $catImg ?? 'https://images.unsplash.com/photo-1544233726-9f1d2b27be8b?auto=format&fit=crop&w=800&q=80' }}"
+                            alt="{{ $catName }}" class="bento-card-bg" loading="lazy">
                         <div class="bento-card-gradient"></div>
                         <div class="bento-card-content">
-                            @if ($cat->badge)
-                                <span class="bento-badge">{{ $cat->badge }}</span>
+                            @if ($catBadge)
+                                <span class="bento-badge">{{ $catBadge }}</span>
                             @endif
-                            <h3 class="bento-card-title">{{ $cat->name }}</h3>
-                            <p class="bento-card-desc">{{ $cat->description }}</p>
+                            <h3 class="bento-card-title">{{ $catName }}</h3>
+                            <p class="bento-card-desc">{{ $catDesc }}</p>
                             <span class="bento-card-arrow">→</span>
                         </div>
                     </a>
@@ -173,9 +296,22 @@
                 <div class="curated-filter-tabs" role="tablist">
                     <a href="{{ loc_route('products.index') }}"
                         class="curated-filter-tab active">{{ app()->getLocale() === 'ar' ? 'جميع القطع' : 'All Pieces' }}</a>
-                    @foreach ($categories->take(3) as $cat)
-                        <a href="{{ loc_route('products.index', ['cat' => $cat->slug]) }}"
-                            class="curated-filter-tab">{{ $cat->name }}</a>
+                    @foreach ((is_object($categories) && method_exists($categories, 'take') ? $categories->take(3) : array_slice((array)$categories, 0, 3)) as $cat)
+                        @php
+                            $isAr = app()->getLocale() === 'ar';
+                            if (is_object($cat)) {
+                                $catSlug = (string) ($cat->slug ?? '');
+                                $catName = (string) ($cat->name ?? ($isAr ? ($cat->name_ar ?? $cat->name_en ?? '') : ($cat->name_en ?? $cat->name_ar ?? '')));
+                            } elseif (is_array($cat)) {
+                                $catSlug = (string) ($cat['slug'] ?? '');
+                                $catName = (string) ($isAr ? ($cat['name_ar'] ?? $cat['name_en'] ?? $cat['name'] ?? '') : ($cat['name_en'] ?? $cat['name_ar'] ?? $cat['name'] ?? ''));
+                            } else {
+                                $catSlug = (string) $cat;
+                                $catName = (string) $cat;
+                            }
+                        @endphp
+                        <a href="{{ loc_route('products.index', ['cat' => $catSlug]) }}"
+                            class="curated-filter-tab">{{ $catName }}</a>
                     @endforeach
                 </div>
             </div>
@@ -333,7 +469,7 @@
                             </div>
                             <div>
                                 <span class="showroom-meta-label">{{ app()->getLocale() === 'ar' ? 'خدمة العملاء والحجوزات' : 'Concierge & Direct Line' }}</span>
-                                <span class="showroom-meta-val tabular" dir="ltr"><a href="tel:+201008924140">+20 100 892 4140</a></span>
+                                <span class="showroom-meta-val tabular" dir="ltr"><a href="tel:+201003993040">+20 100 399 3040</a></span>
                             </div>
                         </div>
                     </div>
@@ -407,27 +543,7 @@
                         </div>
                     </div>
 
-                    <!-- Atmospheric Showroom Gallery Preview -->
-                    <div class="showroom-gallery-sec">
-                        <div class="showroom-gallery-title-row">
-                            <span class="showroom-gallery-label">{{ app()->getLocale() === 'ar' ? 'أجواء صالة العرض' : 'Boutique Atmosphere' }}</span>
-                            <span class="showroom-gallery-sub">{{ app()->getLocale() === 'ar' ? 'أكثر من ٥٠٠+ قطعة معروضة' : '500+ Curated Pieces on Display' }}</span>
-                        </div>
-                        <div class="showroom-gallery-grid">
-                            <div class="showroom-gallery-item">
-                                <img src="https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80" alt="Showroom Cookware Display" loading="lazy">
-                                <span class="gallery-caption">{{ app()->getLocale() === 'ar' ? 'أطقم الطهي' : 'Cookware Gallery' }}</span>
-                            </div>
-                            <div class="showroom-gallery-item">
-                                <img src="https://images.unsplash.com/photo-1593618998160-e34014e67546?auto=format&fit=crop&w=600&q=80" alt="Knife & Cutlery Atelier" loading="lazy">
-                                <span class="gallery-caption">{{ app()->getLocale() === 'ar' ? 'السكاكين الحرفية' : 'Cutlery & Tools' }}</span>
-                            </div>
-                            <div class="showroom-gallery-item">
-                                <img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80" alt="Storage & Food Organization" loading="lazy">
-                                <span class="gallery-caption">{{ app()->getLocale() === 'ar' ? 'حلول التخزين' : 'Storage Atelier' }}</span>
-                            </div>
-                        </div>
-                    </div>
+
 
                 </div>
 

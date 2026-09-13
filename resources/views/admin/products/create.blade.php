@@ -25,22 +25,15 @@
                     </div>
                 </div>
 
-                <div class="form-row">
-                    <div class="form-group" style="flex: 1;">
-                        <label class="form-label" for="category_id">{{ __('admin.products.category_label') }}</label>
-                        <select id="category_id" name="category_id" class="form-input">
-                            <option value="">{{ __('admin.products.select_category') }}</option>
-                            @foreach ($categories as $cat)
-                                <option value="{{ $cat->id }}" {{ old('category_id') == $cat->id ? 'selected' : '' }}>
-                                    {{ $cat->name_en }} ({{ $cat->name_ar }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label class="form-label" for="sku">{{ __('admin.products.sku_label') }}</label>
-                        <input type="text" id="sku" name="sku" value="{{ old('sku') }}" class="form-input"
-                            placeholder="{{ __('admin.products.sku_ph') }}">
-                    </div>
+                <div class="form-group">
+                    <label class="form-label" for="category_id">{{ __('admin.products.category_label') }}</label>
+                    <select id="category_id" name="category_id" class="form-input">
+                        <option value="">{{ __('admin.products.select_category') }}</option>
+                        @foreach ($categories as $cat)
+                            <option value="{{ $cat->id }}" {{ old('category_id') == $cat->id ? 'selected' : '' }}>
+                                {{ $cat->name_en }} ({{ $cat->name_ar }})</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="form-row">
@@ -88,17 +81,19 @@
 
                 <div class="form-row">
                     <div class="form-group" style="flex: 1;">
-                        <label class="form-label" for="price">{{ __('admin.products.regular_price_label') }}</label>
-                        <input type="number" step="0.01" min="0" id="price" name="price"
-                            value="{{ old('price') }}" class="form-input" required placeholder="{{ __('admin.products.regular_price_ph') }}">
+                        <label class="form-label" for="purchase_price">{{ __('admin.products.purchase_price_label') }}</label>
+                        <input type="number" step="0.01" min="0" id="purchase_price" name="purchase_price"
+                            value="{{ old('purchase_price', '0.00') }}" class="form-input" placeholder="{{ __('admin.products.purchase_price_ph') }}">
+                        <p style="font-size: 0.75rem; color: var(--ink-3); margin-top: 0.25rem;">{{ __('admin.products.purchase_price_hint') }}</p>
                     </div>
                     <div class="form-group" style="flex: 1;">
-                        <label class="form-label" for="sale_price">{{ __('admin.products.sale_price_label') }}</label>
+                        <label class="form-label" for="sale_price">{{ __('admin.products.sale_price_label') }} <span style="color: var(--terracotta);">*</span></label>
                         <input type="number" step="0.01" min="0" id="sale_price" name="sale_price"
-                            value="{{ old('sale_price') }}" class="form-input" placeholder="{{ __('admin.products.sale_price_ph') }}">
+                            value="{{ old('sale_price') }}" class="form-input" required placeholder="{{ __('admin.products.sale_price_ph') }}">
+                        <p style="font-size: 0.75rem; color: var(--ink-3); margin-top: 0.25rem;">{{ __('admin.products.sale_price_hint') }}</p>
                     </div>
                     <div class="form-group" style="flex: 1;">
-                        <label class="form-label" for="stock">{{ __('admin.products.stock_label') }}</label>
+                        <label class="form-label" for="stock">{{ __('admin.products.stock_label') }} <span style="color: var(--terracotta);">*</span></label>
                         <input type="number" min="0" id="stock" name="stock"
                             value="{{ old('stock', 15) }}" class="form-input" required>
                     </div>

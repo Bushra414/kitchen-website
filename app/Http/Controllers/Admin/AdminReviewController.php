@@ -28,8 +28,7 @@ class AdminReviewController extends Controller
                    })
                    ->orWhereHas('product', function ($pq) use ($q) {
                        $pq->where('name_en', 'LIKE', "%{$q}%")
-                          ->orWhere('name_ar', 'LIKE', "%{$q}%")
-                          ->orWhere('sku', 'LIKE', "%{$q}%");
+                          ->orWhere('name_ar', 'LIKE', "%{$q}%");
                    });
             });
         }

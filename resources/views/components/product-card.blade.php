@@ -1,7 +1,7 @@
 @props(['product'])
 
 @php
-    $isAdmin = auth()->check() && auth()->user()->hasRole('admin');
+    $isAdmin = auth()->check() && auth()->user()->isAdmin();
     $isArabic = app()->getLocale() === 'ar';
     $isOutOfStock = ($product->stock ?? 0) <= 0;
 @endphp
@@ -71,10 +71,12 @@
 
                 <!-- Anchored Price & Action Row -->
                 <div class="product-card-bottom-row">
-                    <div class="product-price-block">
+                    <div class="product-price-block" style="display: flex; align-items: baseline; gap: 0.35rem; flex-wrap: wrap;">
                         <span class="product-price-curr tabular">EGP {{ number_format($product->effective_price, 0) }}</span>
-                        @if($product->is_on_sale)
-                            <span class="product-price-old tabular">EGP {{ number_format($product->price, 0) }}</span>
+                        @if ($product->is_on_sale)
+                            <span class="product-price-old tabular" style="text-decoration: line-through; color: var(--ink-3); font-size: 0.75rem;">
+                                EGP {{ number_format($product->sale_price, 0) }}
+                            </span>
                         @endif
                     </div>
 

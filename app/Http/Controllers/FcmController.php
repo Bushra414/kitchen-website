@@ -75,9 +75,11 @@ class FcmController extends Controller
             ]);
         }
 
-        $isAdmin = $user->hasRole('admin');
+        $isAdmin = $user->isAdmin();
 
-        $query = PushNotification::query()->latest();
+        $query = PushNotification::query()
+            ->where('is_read', false)
+            ->latest();
 
         if ($isAdmin) {
             $query->where(function ($q) use ($user) {
@@ -88,6 +90,8 @@ class FcmController extends Controller
             $query->where('user_id', $user->id);
         }
 
+        $unreadCount = (clone $query)->count();
+
         $notifications = $query->take(20)->get()->map(function ($item) {
             return [
                 'id' => $item->id,
@@ -96,13 +100,11 @@ class FcmController extends Controller
                 'icon' => $item->icon,
                 'click_url' => $item->click_url,
                 'data' => $item->data,
-                'is_read' => $item->is_read,
+                'is_read' => (bool) $item->is_read,
                 'time_ago' => $item->created_at ? $item->created_at->diffForHumans() : '',
                 'created_at' => $item->created_at ? $item->created_at->toIso8601String() : '',
             ];
         });
-
-        $unreadCount = $query->where('is_read', false)->count();
 
         return response()->json([
             'success' => true,
@@ -125,7 +127,7 @@ class FcmController extends Controller
 
         // Authorization check
         if ($notification->user_id !== null && (!$user || $notification->user_id !== $user->id)) {
-            if (!$user || !$user->hasRole('admin')) {
+            if (!$user || !$user->isAdmin()) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
             }
         }
@@ -148,7 +150,7 @@ class FcmController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
         }
 
-        $isAdmin = $user->hasRole('admin');
+        $isAdmin = $user->isAdmin();
 
         $query = PushNotification::where('is_read', false);
 

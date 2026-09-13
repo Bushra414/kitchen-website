@@ -43,10 +43,23 @@
                         @endif
                     </td>
                     <td>
-                        <span
-                            class="badge {{ $promo->is_currently_running ? 'badge-success' : 'badge-neutral' }}">
-                            {{ $promo->is_currently_running ? __('admin.promotions.status_active') : __('admin.promotions.status_disabled') }}
-                        </span>
+                        @if (!$promo->is_active)
+                            <span class="badge badge-neutral">
+                                {{ __('admin.promotions.status_disabled') }}
+                            </span>
+                        @elseif ($promo->starts_at && now()->lt($promo->starts_at))
+                            <span class="badge badge-curated" title="{{ $promo->starts_at->diffForHumans() }}">
+                                ⏰ {{ __('admin.promotions.status_scheduled') }}
+                            </span>
+                        @elseif ($promo->ends_at && now()->gt($promo->ends_at))
+                            <span class="badge badge-neutral" style="opacity: 0.75;">
+                                ⌛ {{ __('admin.promotions.status_expired') }}
+                            </span>
+                        @else
+                            <span class="badge badge-success">
+                                ✦ {{ __('admin.promotions.status_active') }}
+                            </span>
+                        @endif
                     </td>
                     <td style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }};">
                         <div style="display: inline-flex; gap: 0.35rem;">

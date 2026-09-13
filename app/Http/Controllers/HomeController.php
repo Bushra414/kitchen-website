@@ -7,6 +7,7 @@ use App\Models\Deal;
 use App\Models\Product;
 use App\Models\Promotion;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class HomeController extends Controller
 {
@@ -30,14 +31,13 @@ class HomeController extends Controller
             $atelierProducts = Product::with('category')->where('is_active', true)->take(3)->get();
         }
 
-        $activeDeals = Deal::with('products')
-            ->where('is_active', true)
-            ->get()
-            ->filter(fn($d) => $d->is_currently_running);
+        $activeDeals = Deal::with(['products' => function ($q) {
+            $q->where('is_active', true);
+        }])
+            ->currentlyRunning()
+            ->get();
 
-        $activePromotions = Promotion::where('is_active', true)
-            ->get()
-            ->filter(fn($p) => $p->is_currently_running);
+        $activePromotions = Promotion::currentlyRunning()->get();
 
         $totalProductCount = Product::where('is_active', true)->count();
 

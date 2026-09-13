@@ -17,7 +17,7 @@ class AdminMiddleware
             return redirect()->route('login')->with('error', 'Please sign in to access the management dashboard.');
         }
 
-        if (!auth()->user()->hasRole('admin')) {
+        if (!auth()->user()->hasAnyRole(['admin', 'super_admin'])) {
             abort(403, 'Unauthorized. Administrator access required.');
         }
 

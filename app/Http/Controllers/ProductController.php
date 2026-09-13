@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class ProductController extends Controller
 {
@@ -39,15 +40,17 @@ class ProductController extends Controller
 
         // Filter: Price Range
         if ($request->filled('min_price')) {
-            $query->where('price', '>=', (float)$request->get('min_price'));
+            $query->where('sale_price', '>=', (float)$request->get('min_price'));
         }
         if ($request->filled('max_price')) {
-            $query->where('price', '<=', (float)$request->get('max_price'));
+            $query->where('sale_price', '<=', (float)$request->get('max_price'));
         }
 
-        // Filter: Sale
+        // Filter: Sale (Active Deal Promo Price)
         if ($request->boolean('sale')) {
-            $query->whereNotNull('sale_price')->whereColumn('sale_price', '<', 'price');
+            $query->whereNotNull('promo_price')
+                  ->where('promo_price', '>', 0)
+                  ->whereColumn('promo_price', '<', 'sale_price');
         }
 
         // Filter: In Stock Only
@@ -68,7 +71,6 @@ class ProductController extends Controller
                   ->orWhere('name_ar', 'LIKE', "%{$searchTerm}%")
                   ->orWhere('description_en', 'LIKE', "%{$searchTerm}%")
                   ->orWhere('description_ar', 'LIKE', "%{$searchTerm}%")
-                  ->orWhere('sku', 'LIKE', "%{$searchTerm}%")
                   ->orWhere('brand_en', 'LIKE', "%{$searchTerm}%")
                   ->orWhere('material_en', 'LIKE', "%{$searchTerm}%");
             });
@@ -78,10 +80,9 @@ class ProductController extends Controller
         $sort = $request->get('sort', 'relevance');
         match ($sort) {
             'newest' => $query->latest('id'),
-            'price-asc' => $query->orderByRaw('COALESCE(sale_price, price) ASC'),
-            'price-desc' => $query->orderByRaw('COALESCE(sale_price, price) DESC'),
+            'price-asc' => $query->orderBy('sale_price', 'ASC'),
+            'price-desc' => $query->orderBy('sale_price', 'DESC'),
             'rating' => $query->orderByDesc('rating')->orderByDesc('review_count'),
-            'discount' => $query->whereNotNull('sale_price')->orderByRaw('((price - sale_price) / price) DESC'),
             default => $query->orderByDesc('is_featured')->latest('id'),
         };
 
@@ -131,16 +132,15 @@ class ProductController extends Controller
         return response()->json([
             'id' => $product->id,
             'slug' => $product->slug,
-            'sku' => $product->sku,
             'name_en' => $product->name_en,
             'name_ar' => $product->name_ar,
             'name' => $product->name,
             'description' => $product->description,
-            'price' => (float)$product->price,
-            'sale_price' => $product->sale_price ? (float)$product->sale_price : null,
-            'effective_price' => $product->effective_price,
-            'is_on_sale' => $product->is_on_sale,
-            'discount_percentage' => $product->discount_percentage,
+            'price' => (float)$product->sale_price,
+            'sale_price' => (float)$product->sale_price,
+            'effective_price' => (float)$product->sale_price,
+            'is_on_sale' => false,
+            'discount_percentage' => null,
             'brand' => $product->brand,
             'material' => $product->material,
             'category_name' => $product->category?->name ?? 'Culinary',
@@ -162,27 +162,33 @@ class ProductController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $results = Product::where('is_active', true)
-            ->where(function ($query) use ($q) {
-                $query->where('name_en', 'LIKE', "%{$q}%")
-                      ->orWhere('name_ar', 'LIKE', "%{$q}%")
-                      ->orWhere('sku', 'LIKE', "%{$q}%")
-                      ->orWhere('brand_en', 'LIKE', "%{$q}%")
-                      ->orWhere('material_en', 'LIKE', "%{$q}%");
-            })
-            ->take(8)
-            ->get()
-            ->map(function ($p) {
-                return [
-                    'id' => $p->id,
-                    'name' => $p->name,
-                    'price' => $p->effective_price,
-                    'old_price' => $p->is_on_sale ? (float)$p->price : null,
-                    'image' => $p->image_url,
-                    'category' => $p->category?->name ?? '',
-                    'url' => route('products.show', $p->slug),
-                ];
-            });
+        $locale = app()->getLocale();
+        $cacheKey = 'live_search_' . $locale . '_' . md5(mb_strtolower($q));
+
+        $results = Cache::remember($cacheKey, 60, function () use ($q) {
+            return Product::with('category')
+                ->where('is_active', true)
+                ->where(function ($query) use ($q) {
+                    $query->where('name_en', 'LIKE', "%{$q}%")
+                          ->orWhere('name_ar', 'LIKE', "%{$q}%")
+                          ->orWhere('brand_en', 'LIKE', "%{$q}%")
+                          ->orWhere('material_en', 'LIKE', "%{$q}%");
+                })
+                ->take(8)
+                ->get()
+                ->map(function ($p) {
+                    return [
+                        'id' => $p->id,
+                        'name' => $p->name,
+                        'price' => $p->effective_price,
+                        'old_price' => null,
+                        'image' => $p->image_url,
+                        'category' => $p->category?->name ?? '',
+                        'url' => route('products.show', $p->slug),
+                    ];
+                })
+                ->all();
+        });
 
         return response()->json(['results' => $results]);
     }

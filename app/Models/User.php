@@ -26,11 +26,14 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'username',
         'email',
         'password',
         'phone',
         'address',
         'city',
+        'governorate',
+        'preferred_locale',
     ];
 
     /**
@@ -97,6 +100,52 @@ class User extends Authenticatable
     }
 
     /**
+     * Permanently sync customer delivery details and default address.
+     */
+    public function syncDeliveryAddress(array $data): UserAddress
+    {
+        $name = $data['customer_name'] ?? $data['recipient_name'] ?? $this->name;
+        $phone = $data['customer_phone'] ?? $data['phone'] ?? $this->phone;
+        $address = $data['shipping_address'] ?? $data['address_line'] ?? $data['address'] ?? $this->address;
+        $city = $data['city'] ?? $this->city ?? 'Cairo';
+        $governorate = $data['governorate'] ?? $this->governorate ?? 'Cairo';
+
+        // 1. Update user profile directly
+        $this->update([
+            'name' => $name ?: $this->name,
+            'phone' => $phone,
+            'address' => $address,
+            'city' => $city,
+            'governorate' => $governorate,
+        ]);
+
+        // 2. Update existing default shipping address or create a new one
+        $defaultShipping = $this->defaultShippingAddress();
+        if ($defaultShipping) {
+            $defaultShipping->update([
+                'recipient_name' => $name,
+                'phone' => $phone,
+                'address_line' => $address,
+                'city' => $city,
+                'governorate' => $governorate,
+                'is_default_shipping' => true,
+            ]);
+            return $defaultShipping->fresh();
+        }
+
+        return $this->addresses()->create([
+            'label' => 'home',
+            'recipient_name' => $name,
+            'phone' => $phone,
+            'address_line' => $address,
+            'city' => $city,
+            'governorate' => $governorate,
+            'is_default_shipping' => true,
+            'is_default_billing' => true,
+        ]);
+    }
+
+    /**
      * Support tickets filed by this user.
      */
     public function supportTickets(): HasMany
@@ -105,14 +154,13 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if user has purchased the given product.
+     * Check if user has purchased the given product using optimized join.
      */
     public function hasPurchasedProduct(int $productId): bool
     {
-        return OrderItem::where('product_id', $productId)
-            ->whereHas('order', function ($query) {
-                $query->where('user_id', $this->id);
-            })
+        return OrderItem::where('order_items.product_id', $productId)
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.user_id', $this->id)
             ->exists();
     }
 
@@ -138,6 +186,22 @@ class User extends Authenticatable
     public function pushNotifications(): HasMany
     {
         return $this->hasMany(PushNotification::class)->latest();
+    }
+
+    /**
+     * Check if the user is an admin or super admin.
+     */
+    public function isAdmin(): bool
+    {
+        return $this->hasAnyRole(['admin', 'super_admin']);
+    }
+
+    /**
+     * Check if the user is a super admin.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('super_admin');
     }
 }
 

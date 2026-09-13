@@ -43,12 +43,12 @@
                         <span
                             class="badge {{ $order->payment_status === 'paid' ? 'badge-success' : 'badge-warning' }}"
                             style="font-size: 0.6875rem; text-transform: uppercase;">
-                            {{ $order->payment_method }} · {{ $order->payment_status }}
+                            {{ $order->payment_status === 'paid' ? '✓ ' : '' }}{{ $order->payment_method }} · {{ $order->payment_status }}
                         </span>
                     </td>
                     <td>
                         <span class="badge {{ $order->status_badge_class }}">
-                            {{ $order->status_label }}
+                            {{ $order->isCompleted() ? '✓ ' : '' }}{{ $order->status_label }}
                         </span>
                     </td>
                     <td style="font-size: 0.75rem; color: var(--ink-3);" class="tabular">

@@ -28,9 +28,6 @@
                                     <div style="font-size: 0.6875rem; color: var(--ink-3); font-family: 'Cairo', sans-serif;">
                                         {{ $rev->product->name_ar }}
                                     </div>
-                                    <div class="tabular" style="font-size: 0.6875rem; color: var(--gold); font-family: var(--font-mono);">
-                                        {{ $rev->product->sku }}
-                                    </div>
                                 </div>
                             @else
                                 <span style="color: var(--ink-3); font-size: 0.8125rem;">{{ __('admin.reviews.product_deleted') }}</span>

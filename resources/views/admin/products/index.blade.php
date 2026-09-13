@@ -12,22 +12,40 @@
             <div>
                 <h3
                     style="font-family: var(--font-display); font-size: 1.625rem; font-weight: 600; color: var(--ink); margin: 0; display: flex; align-items: center;">
-                    <span>{{ __('admin.products.catalog_title') }}</span>
+                    <span>{{ request('status') === 'trashed' ? __('admin.products.trash_title') : __('admin.products.catalog_title') }}</span>
                     <span class="admin-count-pill" id="admin-count-pill">{{ $products->total() }}</span>
                 </h3>
-                <p style="color: var(--ink-3); font-size: 0.875rem; margin: 0.25rem 0 0 0;">{{ __('admin.products.catalog_desc') }}</p>
+                <p style="color: var(--ink-3); font-size: 0.875rem; margin: 0.25rem 0 0 0;">
+                    {{ request('status') === 'trashed' ? __('admin.products.trash_desc') : __('admin.products.catalog_desc') }}
+                </p>
             </div>
-            <a href="{{ route('admin.products.create') }}" class="btn btn-primary btn-sm" style="height: 42px;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <line x1="12" y1="5" x2="12" y2="19"/>
-                    <line x1="5" y1="12" x2="19" y2="12"/>
-                </svg>
-                <span>{{ __('admin.products.create_new') }}</span>
-            </a>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div style="display: flex; background: var(--bg-alt); padding: 4px; border-radius: 0.5rem; gap: 4px;">
+                    <a href="{{ route('admin.products.index') }}" class="btn btn-sm {{ request('status') !== 'trashed' ? 'btn-primary' : 'btn-ghost' }}" style="height: 34px; padding: 0 0.85rem; font-size: 0.8125rem;">
+                        {{ __('admin.products.tab_active') }}
+                    </a>
+                    <a href="{{ route('admin.products.index', ['status' => 'trashed']) }}" class="btn btn-sm {{ request('status') === 'trashed' ? 'btn-primary' : 'btn-ghost' }}" style="height: 34px; padding: 0 0.85rem; font-size: 0.8125rem;">
+                        {{ __('admin.products.tab_trash') }}
+                        @if(isset($trashedCount) && $trashedCount > 0)
+                            <span class="badge badge-danger" style="margin-inline-start: 0.35rem; padding: 2px 6px; font-size: 0.6875rem;">{{ $trashedCount }}</span>
+                        @endif
+                    </a>
+                </div>
+                <a href="{{ route('admin.products.create') }}" class="btn btn-primary btn-sm" style="height: 42px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>{{ __('admin.products.create_new') }}</span>
+                </a>
+            </div>
         </div>
 
         <!-- Filter & Search Toolbar -->
         <form method="GET" action="{{ route('admin.products.index') }}" class="admin-filter-toolbar admin-datatable-form">
+            @if(request('status') === 'trashed')
+                <input type="hidden" name="status" value="trashed">
+            @endif
             <div class="admin-search-wrapper" style="flex: 1; min-width: 260px;">
                 <svg class="admin-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/>

@@ -5,9 +5,11 @@ use App\Http\Controllers\Admin\AdminDealController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\AdminPromotionController;
+use App\Http\Controllers\Admin\AdminReportsController;
 use App\Http\Controllers\Admin\AdminReviewController;
+use App\Http\Controllers\Admin\AdminShippingController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CustomerAccountController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 
@@ -28,38 +31,58 @@ use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 // Non-localized APIs (always JSON, fast, decoupled from language prefix)
 Route::prefix('api')->name('api.')->group(function () {
     Route::get('/products/quick-view/{id}', [ProductController::class, 'quickView'])->name('products.quick-view');
-    Route::get('/products/search', [ProductController::class, 'liveSearch'])->name('products.search');
+    Route::get('/products/search', [ProductController::class, 'liveSearch'])->middleware('throttle:60,1')->name('products.search');
 
     // Cart API (Session-based, with DB validation & sanitization)
     Route::get('/cart', [CartController::class, 'getCart'])->name('cart.get');
     Route::post('/cart/sync', [CartController::class, 'syncCart'])->name('cart.sync');
     Route::post('/cart/item/{productId}/remove', [CartController::class, 'removeItem'])->name('cart.item.remove');
-    Route::post('/cart/clear', [CartController::class, 'clearCart'])->name('cart.clear');
+    // Promo Code Validation API (On-the-spot checkout discount)
+    Route::post('/promo/validate', [CheckoutController::class, 'validatePromo'])->name('promo.validate');
+    // Dynamic Delivery & Shipping API
+    Route::post('/shipping/calculate', [CheckoutController::class, 'calculateShipping'])->name('shipping.calculate');
+    Route::get('/shipping/rates', [CheckoutController::class, 'getShippingRates'])->name('shipping.rates');
+    // Save/Update Checkout Delivery Address
+    Route::post('/checkout/address/save', [CheckoutController::class, 'saveAddress'])->name('checkout.address.save');
 
-    // Firebase Cloud Messaging & Notifications API
-    Route::post('/fcm/register', [FcmController::class, 'register'])->name('fcm.register');
-    Route::post('/fcm/unregister', [FcmController::class, 'unregister'])->name('fcm.unregister');
-    Route::get('/notifications', [FcmController::class, 'getNotifications'])->name('notifications.get');
-    Route::post('/notifications/{id}/read', [FcmController::class, 'markAsRead'])->name('notifications.read');
-    Route::post('/notifications/read-all', [FcmController::class, 'markAllRead'])->name('notifications.read-all');
+    // Firebase Cloud Messaging & Notifications API (Rate Limited & Protected)
+    Route::middleware(['throttle:60,1'])->group(function () {
+        Route::post('/fcm/register', [FcmController::class, 'register'])->name('fcm.register');
+        Route::post('/fcm/unregister', [FcmController::class, 'unregister'])->name('fcm.unregister');
+        Route::get('/notifications', [FcmController::class, 'getNotifications'])->name('notifications.get');
+        Route::post('/notifications/{id}/read', [FcmController::class, 'markAsRead'])->name('notifications.read');
+        Route::post('/notifications/read-all', [FcmController::class, 'markAllRead'])->name('notifications.read-all');
+    });
 });
 
 // Admin Management Dashboard (Protected by Spatie Admin Role)
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin', 'setLocale'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/reports', [AdminReportsController::class, 'index'])->name('reports.index');
+    Route::patch('/products/{id}/restore', [AdminProductController::class, 'restore'])->name('products.restore');
+    Route::delete('/products/{id}/force-delete', [AdminProductController::class, 'forceDelete'])->name('products.force-delete');
     Route::resource('products', AdminProductController::class);
     Route::resource('categories', AdminCategoryController::class);
     Route::resource('deals', AdminDealController::class);
     Route::resource('promotions', AdminPromotionController::class);
+    Route::resource('users', AdminUserController::class);
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{id}', [AdminOrderController::class, 'show'])->name('orders.show');
     Route::patch('/orders/{id}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
+    Route::get('/shipping', [AdminShippingController::class, 'index'])->name('shipping.index');
+    Route::post('/shipping/settings', [AdminShippingController::class, 'updateSettings'])->name('shipping.settings');
+    Route::post('/shipping/rates', [AdminShippingController::class, 'updateRates'])->name('shipping.rates');
+    Route::post('/shipping/reset-defaults', [AdminShippingController::class, 'resetDefaults'])->name('shipping.reset');
     Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
     Route::delete('/reviews/{review}', [AdminReviewController::class, 'destroy'])->name('reviews.destroy');
     Route::post('/fcm/test', [FcmController::class, 'testPush'])->name('fcm.test');
     Route::get('/set-locale/{lang}', function ($lang) {
         if (in_array($lang, ['ar', 'en'])) {
             session(['locale' => $lang]);
+            \Illuminate\Support\Facades\Cookie::queue('app_locale', $lang, 60 * 24 * 365);
+            if (\Illuminate\Support\Facades\Auth::check()) {
+                \Illuminate\Support\Facades\Auth::user()->update(['preferred_locale' => $lang]);
+            }
         }
         return redirect()->back(fallback: route('admin.dashboard'));
     })->name('set-locale');
@@ -93,12 +116,12 @@ $registerStorefront = function ($prefix = null) {
             Route::get('/order-confirmed/{order_number}', [CheckoutController::class, 'confirmed'])->name('checkout.confirmed' . $suffix);
         });
 
-        // Customer Authentication
-        Route::get('/login', [AuthController::class, 'showLogin'])->name('login' . $suffix);
-        Route::post('/login', [AuthController::class, 'login'])->name('login.post' . $suffix);
-        Route::get('/register', [AuthController::class, 'showRegister'])->name('register' . $suffix);
-        Route::post('/register', [AuthController::class, 'register'])->name('register.post' . $suffix);
-        Route::post('/logout', [AuthController::class, 'logout'])->name('logout' . $suffix);
+        // Customer Authentication (Consolidated under UserController)
+        Route::get('/login', [UserController::class, 'showLogin'])->name('login' . $suffix);
+        Route::post('/login', [UserController::class, 'login'])->middleware('throttle:5,1')->name('login.post' . $suffix);
+        Route::get('/register', [UserController::class, 'showRegister'])->name('register' . $suffix);
+        Route::post('/register', [UserController::class, 'register'])->middleware('throttle:5,1')->name('register.post' . $suffix);
+        Route::post('/logout', [UserController::class, 'logout'])->name('logout' . $suffix);
 
         // Customer Account & Portal
         Route::middleware(['auth'])->group(function () use ($suffix) {
@@ -116,10 +139,13 @@ $registerStorefront = function ($prefix = null) {
     });
 };
 
-// Register default routes (en without prefix)
+// Register default routes (Arabic without prefix)
 $registerStorefront(null);
 
-// Register localized routes for Arabic (/ar/...)
+// Register localized routes for English (/en/...)
+$registerStorefront('en');
+
+// Register localized routes for Arabic (/ar/...) for backward compatibility
 $registerStorefront('ar');
 
 

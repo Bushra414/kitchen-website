@@ -42,6 +42,9 @@
 
 <body class="admin-body" data-lenis-prevent>
 
+    <!-- Culinary Transparent Pot Preloader -->
+    <x-culinary-loader />
+
     <!-- Admin Shell Wrapper -->
     <div class="admin-shell" data-lenis-prevent>
         <!-- Sidebar Navigation -->
@@ -111,6 +114,29 @@
                     <span>{{ __('admin.nav.orders') }}</span>
                 </a>
 
+                <a href="{{ route('admin.shipping.index') }}"
+                    class="admin-nav-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                        <path d="M15 18H9"/>
+                        <path d="M19 18h2a1 1 0 0 0 1-1v-5.5a1.5 1.5 0 0 0-.44-1.06L18.5 7.38A1.5 1.5 0 0 0 17.44 7H14"/>
+                        <circle cx="17" cy="18" r="2"/>
+                        <circle cx="7" cy="18" r="2"/>
+                    </svg>
+                    <span>{{ __('admin.nav.shipping') }}</span>
+                </a>
+
+                <a href="{{ route('admin.reports.index') }}"
+                    class="admin-nav-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10" />
+                        <line x1="12" y1="20" x2="12" y2="4" />
+                        <line x1="6" y1="20" x2="6" y2="14" />
+                    </svg>
+                    <span>{{ __('admin.nav.reports') }}</span>
+                </a>
+
                 <a href="{{ route('admin.reviews.index') }}"
                     class="admin-nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -144,6 +170,22 @@
                     <span>{{ __('admin.nav.promo_codes') }}</span>
                 </a>
 
+                @if(auth()->check() && auth()->user()->hasRole('super_admin'))
+                    <div class="admin-nav-section-title" style="margin-top: 1.5rem;">{{ __('admin.nav.system_admin') }}</div>
+
+                    <a href="{{ route('admin.users.index') }}"
+                        class="admin-nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                        <span>{{ __('admin.nav.admin_users') }}</span>
+                    </a>
+                @endif
+
                 <div class="admin-nav-section-title" style="margin-top: 1.5rem;">{{ __('admin.nav.quick_shortcuts') }}</div>
 
                 <a href="{{ route('admin.set-locale', app()->getLocale() === 'ar' ? 'en' : 'ar') }}" class="admin-nav-link" style="color: var(--gold);">
@@ -169,12 +211,14 @@
             <!-- Sidebar User Profile Footer -->
             <div class="admin-sidebar-footer">
                 <div class="admin-user-info">
-                    <div class="admin-avatar">AD</div>
+                    <div class="admin-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'AD', 0, 2)) }}</div>
                     <div style="overflow: hidden;">
                         <div
                             style="font-weight: 600; font-size: 0.875rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; color: var(--ink);">
                             {{ auth()->user()->name }}</div>
-                        <div style="font-size: 0.75rem; color: var(--ink-3);">{{ __('admin.administrator') }}</div>
+                        <div style="font-size: 0.75rem; color: var(--gold);">
+                            {{ auth()->user()->hasRole('super_admin') ? __('admin.super_administrator') : __('admin.administrator') }}
+                        </div>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
@@ -217,7 +261,7 @@
                 <div class="admin-topbar-actions">
                     <!-- Real-Time Push Notification Bell -->
                     <div class="admin-notif-wrapper" id="admin-notif-wrapper">
-                        <button type="button" class="btn-icon admin-notif-btn" id="admin-notif-btn" aria-label="Notifications" title="Live Store Notifications">
+                        <button type="button" class="btn-icon admin-notif-btn" id="admin-notif-btn" aria-label="Notifications" title="Live Store Notifications" onclick="window.toggleAdminNotifPopover ? window.toggleAdminNotifPopover(event) : null">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                                 <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
@@ -625,43 +669,8 @@
         })();
     </script>
 
-    <!-- Admin Notification Bell Dropdown Controller -->
-    <script>
-        (function() {
-            const notifBtn = document.getElementById('admin-notif-btn');
-            const notifDropdown = document.getElementById('admin-notif-dropdown');
-            const notifWrapper = document.getElementById('admin-notif-wrapper');
-
-            if (notifBtn && notifDropdown) {
-                notifBtn.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    const isShown = notifDropdown.classList.contains('show');
-                    if (isShown) {
-                        notifDropdown.classList.remove('show');
-                    } else {
-                        notifDropdown.classList.add('show');
-                        if (window.refreshNotificationBell) {
-                            window.refreshNotificationBell();
-                        }
-                    }
-                });
-
-                document.addEventListener('click', function(e) {
-                    if (notifWrapper && !notifWrapper.contains(e.target)) {
-                        notifDropdown.classList.remove('show');
-                    }
-                });
-
-                document.addEventListener('keydown', function(e) {
-                    if (e.key === 'Escape' && notifDropdown.classList.contains('show')) {
-                        notifDropdown.classList.remove('show');
-                    }
-                });
-            }
-        })();
-    </script>
-
     @stack('scripts')
 </body>
 
 </html>
+

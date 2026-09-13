@@ -52,6 +52,23 @@ class Promotion extends Model
         return asset('storage/' . ltrim($this->banner_image, '/'));
     }
 
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+
+    public function scopeCurrentlyRunning($query)
+    {
+        $now = now();
+        return $query->where('is_active', true)
+            ->where(function ($q) use ($now) {
+                $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+            })
+            ->where(function ($q) use ($now) {
+                $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now);
+            });
+    }
+
     public function getIsCurrentlyRunningAttribute(): bool
     {
         if (!$this->is_active) return false;
@@ -59,5 +76,33 @@ class Promotion extends Model
         if ($this->starts_at && $now->lt($this->starts_at)) return false;
         if ($this->ends_at && $now->gt($this->ends_at)) return false;
         return true;
+    }
+
+    /**
+     * Check if this promotion code has already been used by a specific user ID or customer email.
+     *
+     * @param int|null $userId
+     * @param string|null $customerEmail
+     * @return bool
+     */
+    public function hasBeenUsedBy(?int $userId, ?string $customerEmail = null): bool
+    {
+        if (!$userId && empty($customerEmail)) {
+            return false;
+        }
+
+        $email = !empty($customerEmail) ? trim(strtolower($customerEmail)) : null;
+
+        return Order::where('promo_code', $this->code)
+            ->where(function ($query) use ($userId, $email) {
+                if ($userId) {
+                    $query->where('user_id', $userId);
+                }
+                if ($email) {
+                    $query->orWhereRaw('LOWER(customer_email) = ?', [$email]);
+                }
+            })
+            ->where('status', '!=', 'cancelled')
+            ->exists();
     }
 }

@@ -25,7 +25,8 @@
     <script>
         window.EBADAH_AUTH = window.MAISON_AUTH = {
             isAuthenticated: {{ auth()->check() ? 'true' : 'false' }},
-            isAdmin: {{ auth()->check() && auth()->user()->hasRole('admin') ? 'true' : 'false' }},
+            isAdmin: {{ auth()->check() && auth()->user()->isAdmin() ? 'true' : 'false' }},
+            isNewUser: {{ auth()->check() && !auth()->user()->isAdmin() && session('new_user_registered', false) ? 'true' : 'false' }},
             loginUrl: '{{ loc_route('login') }}',
             searchUrl: '{{ loc_route('search') }}',
             locale: '{{ LaravelLocalization::getCurrentLocale() }}'
@@ -44,8 +45,11 @@
 
 <body class="@yield('body_class', '')">
 
+    <!-- Culinary Transparent Pot Preloader -->
+    <x-culinary-loader />
+
     @php
-        $isAdmin = auth()->check() && auth()->user()->hasRole('admin');
+        $isAdmin = auth()->check() && auth()->user()->isAdmin();
         $currentLocale = LaravelLocalization::getCurrentLocale();
         $otherLocale = $currentLocale === 'ar' ? 'en' : 'ar';
     @endphp
@@ -60,7 +64,7 @@
     <!-- ========================================================
          NAVIGATION
          ======================================================== -->
-    @if (!request()->routeIs('login') && !request()->routeIs('register'))
+    
         <header class="site-header">
             <nav id="navbar" class="navbar" role="navigation" aria-label="Main navigation">
                 <div class="navbar-inner">
@@ -149,8 +153,82 @@
                                         style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--gold);">ADM</span>
                                 </a>
                             @else
-                                <a href="{{ route('account') }}" class="btn-icon"
-                                    title="{{ auth()->user()->name }} — Account">
+                                <!-- Customer Real-Time Notification Bell & Prompt Dropdown -->
+                                <div class="nav-notif-wrapper customer-notif-wrapper" style="position: relative; display: inline-flex;">
+                                    <button type="button" class="btn-icon customer-notif-btn" id="nav-customer-notif-btn"
+                                        aria-label="{{ $currentLocale === 'ar' ? 'الإشعارات وتنبيهات الطلبات' : 'Notifications & Order Alerts' }}"
+                                        title="{{ $currentLocale === 'ar' ? 'الإشعارات وتنبيهات الطلبات' : 'Notifications & Order Alerts' }}"
+                                        onclick="window.toggleCustomerNotifPopover(event)">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                                            stroke-linejoin="round">
+                                            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                                            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                                        </svg>
+                                        {{-- Pulsing gold dot indicator for pending push notification acceptance --}}
+                                        <span id="nav-push-nudge-dot" class="nav-push-nudge-dot" style="display: none;" title="{{ $currentLocale === 'ar' ? 'تفعيل إشعارات الطلبات' : 'Enable Order Notifications' }}"></span>
+                                        {{-- Live unread notification counter badge --}}
+                                        <span class="customer-notif-badge" id="customer-notif-badge" style="display: none;">0</span>
+                                    </button>
+
+                                    <!-- Customer Notification Floating Dropdown Panel -->
+                                    <div id="nav-push-nudge-popover" class="customer-notif-dropdown" role="dialog" aria-modal="false"
+                                        aria-label="{{ $currentLocale === 'ar' ? 'الإشعارات وتنبيهات الطلبات' : 'Notifications & Order Alerts' }}">
+                                        
+                                        <!-- Header -->
+                                        <div class="customer-notif-header">
+                                            <div class="customer-notif-header-title">
+                                                <span>{{ $currentLocale === 'ar' ? 'الإشعارات وتنبيهات الطلبات' : 'Order Alerts & Notifications' }}</span>
+                                                <span style="font-size: 0.7rem; color: var(--gold); font-weight: 700;">✦ LIVE</span>
+                                            </div>
+                                            <div class="customer-notif-actions">
+                                                <button type="button" class="customer-notif-action-btn" onclick="window.markAllNotificationsRead()">
+                                                    {{ $currentLocale === 'ar' ? 'تحديد الكل كمقروء' : 'Mark all read' }}
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Push Notification Prompt Banner (Clean card limited to nav bar notification icon until accepted) -->
+                                        <div id="nav-push-permission-card" class="customer-push-nudge-card" style="display: none;">
+                                            <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
+                                                <div class="customer-push-nudge-icon">
+                                                    🔔
+                                                </div>
+                                                <div style="flex: 1; min-width: 0;">
+                                                    <div style="font-weight: 700; font-size: 0.84rem; color: var(--ink); margin-bottom: 0.2rem; line-height: 1.3;">
+                                                        {{ $currentLocale === 'ar' ? 'تفعيل إشعارات الطلبات الفورية' : 'Enable Real-Time Order Push Notifications' }}
+                                                    </div>
+                                                    <div style="font-size: 0.76rem; color: var(--ink-2); line-height: 1.45; margin-bottom: 0.65rem;">
+                                                        {{ $currentLocale === 'ar' ? 'اعرف فوراً عند شحن وتوصيل طلبك. يمكنك التفعيل في أي وقت.' : 'Know instantly when your order ships, updates, or arrives. You can accept at any time.' }}
+                                                    </div>
+                                                    <button type="button" class="btn btn-primary btn-sm" style="width: 100%; font-size: 0.78rem; padding: 0.45rem 0.75rem; justify-content: center; gap: 0.4rem;" onclick="window.acceptPushFromNudge()">
+                                                        <span>✓ {{ $currentLocale === 'ar' ? 'تفعيل الإشعارات الآن' : 'Enable Notifications' }}</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Dynamic Notifications List -->
+                                        <div class="customer-notif-list" id="customer-notif-list">
+                                            <!-- Dynamic notifications rendered via FCM JS -->
+                                        </div>
+
+                                        <!-- Empty State -->
+                                        <div class="customer-notif-empty" id="customer-notif-empty" style="display: none;">
+                                            <div style="font-size: 1.65rem; margin-bottom: 0.35rem;">📦</div>
+                                            <div style="font-weight: 600; font-size: 0.85rem; color: var(--ink); margin-bottom: 0.2rem;">
+                                                {{ $currentLocale === 'ar' ? 'لا توجد إشعارات جديدة' : 'No new notifications' }}
+                                            </div>
+                                            <div style="font-size: 0.75rem; color: var(--ink-3);">
+                                                {{ $currentLocale === 'ar' ? 'ستصلك هنا تحديثات شحن ومتابعة طلباتك لحظة بلحظة' : 'Updates on order fulfillment and delivery tracking will appear here' }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Customer Profile Link -->
+                                <a href="{{ route('account') }}" class="btn-icon" id="nav-account-icon-link"
+                                    title="{{ auth()->user()->name }} — {{ $currentLocale === 'ar' ? 'حسابي' : 'Account' }}">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                                         stroke="currentColor" stroke-width="1.5">
                                         <circle cx="12" cy="8" r="5" />
@@ -205,7 +283,7 @@
                 </div>
             </nav>
         </header>
-    @endif
+   
 
 
     <!-- ========================================================

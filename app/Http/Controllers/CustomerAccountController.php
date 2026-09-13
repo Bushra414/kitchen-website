@@ -21,16 +21,24 @@ class CustomerAccountController extends Controller
         $user = Auth::user();
 
         // Redirect admins to admin dashboard if they visit account
-        if ($user->hasRole('admin')) {
+        if ($user->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
 
-        // 1. Order Statistics
-        $allOrdersQuery = Order::with('items.product')->where('user_id', $user->id);
-        $totalOrdersCount = (clone $allOrdersQuery)->count();
-        $activeOrdersCount = (clone $allOrdersQuery)->whereIn('status', ['pending', 'confirmed', 'processing', 'shipped'])->count();
-        $deliveredOrdersCount = (clone $allOrdersQuery)->where('status', 'delivered')->count();
-        $cancelledOrdersCount = (clone $allOrdersQuery)->where('status', 'cancelled')->count();
+        // 1. Order Statistics (Single conditional aggregate query)
+        $counts = Order::where('user_id', $user->id)
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status IN ('pending', 'confirmed', 'processing', 'shipped') THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) as delivered,
+                SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as cancelled
+            ")
+            ->first();
+
+        $totalOrdersCount = (int) ($counts->total ?? 0);
+        $activeOrdersCount = (int) ($counts->active ?? 0);
+        $deliveredOrdersCount = (int) ($counts->delivered ?? 0);
+        $cancelledOrdersCount = (int) ($counts->cancelled ?? 0);
 
         // 2. Filterable Orders
         $ordersQuery = Order::with('items.product')->where('user_id', $user->id);
@@ -69,10 +77,13 @@ class CustomerAccountController extends Controller
         }
 
         $orders = $ordersQuery->paginate(10)->withQueryString();
-        $recentOrders = (clone $allOrdersQuery)->latest()->take(3)->get();
+        $recentOrders = Order::with('items.product')->where('user_id', $user->id)->latest()->take(3)->get();
 
-        // 3. User Reviews for fast star state
-        $userReviews = ProductReview::where('user_id', $user->id)->get()->keyBy('product_id');
+        // 3. User Reviews for fast star state (selected fields)
+        $userReviews = ProductReview::where('user_id', $user->id)
+            ->select(['id', 'product_id', 'rating', 'user_id'])
+            ->get()
+            ->keyBy('product_id');
 
         // 4. Saved Addresses
         $addresses = $user->addresses()->latest()->get();
@@ -109,10 +120,18 @@ class CustomerAccountController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:30',
             'city' => 'nullable|string|max:100',
+            'governorate' => 'nullable|string|max:100',
             'address' => 'nullable|string|max:500',
+            'preferred_locale' => 'nullable|in:ar,en',
         ]);
 
         $user->update($validated);
+
+        if (!empty($validated['preferred_locale'])) {
+            session(['locale' => $validated['preferred_locale']]);
+            \Illuminate\Support\Facades\Cookie::queue('app_locale', $validated['preferred_locale'], 60 * 24 * 365);
+            app()->setLocale($validated['preferred_locale']);
+        }
 
         $isAr = app()->getLocale() === 'ar';
         $msg = $isAr ? 'تم تحديث معلومات الحساب بنجاح.' : 'Profile information updated successfully.';
@@ -227,8 +246,9 @@ class CustomerAccountController extends Controller
             'is_default_billing' => 'nullable|boolean',
         ]);
 
-        $isDefaultShipping = $request->boolean('is_default_shipping') || $user->addresses()->count() === 0;
-        $isDefaultBilling = $request->boolean('is_default_billing') || $user->addresses()->count() === 0;
+        $addressCount = $user->addresses()->count();
+        $isDefaultShipping = $request->boolean('is_default_shipping') || $addressCount === 0;
+        $isDefaultBilling = $request->boolean('is_default_billing') || $addressCount === 0;
 
         if ($isDefaultShipping) {
             $user->addresses()->update(['is_default_shipping' => false]);
@@ -400,7 +420,7 @@ class CustomerAccountController extends Controller
         $user = Auth::user();
 
         // Customer or Admin Authorization
-        if ($order->user_id !== $user->id && !$user->hasRole('admin')) {
+        if ($order->user_id !== $user->id && !$user->isAdmin()) {
             abort(403);
         }
 

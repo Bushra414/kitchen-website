@@ -209,6 +209,33 @@
             line-height: 1.6;
         }
 
+        @media (max-width: 640px) {
+            body {
+                padding: 1rem 0.5rem;
+            }
+            .invoice-sheet {
+                padding: 1.25rem 1rem;
+                border-radius: 0.75rem;
+            }
+            .inv-grid-two {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .inv-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .inv-meta-block {
+                text-align: inherit;
+                width: 100%;
+                border-top: 1px dashed var(--inv-border);
+                padding-top: 0.75rem;
+            }
+            .inv-totals-box {
+                max-width: 100%;
+            }
+        }
+
         @media print {
             body {
                 background: #ffffff;
@@ -257,10 +284,15 @@
             <div class="inv-meta-block">
                 <div class="inv-number">{{ $order->order_number }}</div>
                 <div class="inv-date">{{ $order->created_at->format('F d, Y') }}</div>
-                <div style="margin-top: 0.5rem;">
+                <div style="margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-end;">
                     <span class="badge {{ $order->status_badge_class }}" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">
-                        {{ $order->status_label }}
+                        {{ $order->isCompleted() ? '✓ ' : '' }}{{ $order->status_label }}
                     </span>
+                    @if($order->isCompleted())
+                        <span style="font-size: 0.7rem; color: #10b981; font-weight: 700;">
+                            ✓ {{ app()->getLocale() === 'ar' ? 'معاملة مسددة بالكامل' : 'Transaction Settled & Paid' }}
+                        </span>
+                    @endif
                 </div>
             </div>
         </div>
@@ -293,7 +325,6 @@
                 <tr>
                     <th style="width: 50px;"></th>
                     <th>{{ app()->getLocale() === 'ar' ? 'المنتج' : 'Product' }}</th>
-                    <th>{{ app()->getLocale() === 'ar' ? 'رمز SKU' : 'SKU' }}</th>
                     <th style="text-align: center;">{{ app()->getLocale() === 'ar' ? 'الكمية' : 'Qty' }}</th>
                     <th style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }};">{{ app()->getLocale() === 'ar' ? 'سعر الوحدة' : 'Unit Price' }}</th>
                     <th style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }};">{{ app()->getLocale() === 'ar' ? 'الإجمالي' : 'Subtotal' }}</th>
@@ -303,7 +334,7 @@
                 @foreach($order->items as $item)
                     <tr>
                         <td>
-                            <img src="{{ $item->image_url }}" alt="" class="inv-thumb" onerror="this.src='https://images.unsplash.com/photo-1584990347449-39b56f8f537b?auto=format&fit=crop&w=80&q=80'">
+                            <img src="{{ $item->image_url }}" alt="" class="inv-thumb" onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1544233726-9f1d2b27be8b?auto=format&fit=crop&w=80&q=80'">
                         </td>
                         <td>
                             <div style="font-weight: 600;">{{ $item->product_name }}</div>
@@ -311,7 +342,6 @@
                                 <div style="font-size: 0.75rem; color: var(--inv-ink-3);">{{ $item->product_name_en }}</div>
                             @endif
                         </td>
-                        <td style="font-family: 'DM Mono', monospace; font-size: 0.8125rem; color: var(--inv-ink-3);">{{ $item->sku ?: '—' }}</td>
                         <td style="text-align: center; font-weight: 600;">{{ $item->quantity }}</td>
                         <td style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }}; font-family: 'DM Mono', monospace;">EGP {{ number_format($item->price, 2) }}</td>
                         <td style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }}; font-weight: 600; font-family: 'DM Mono', monospace;">EGP {{ number_format($item->subtotal, 2) }}</td>

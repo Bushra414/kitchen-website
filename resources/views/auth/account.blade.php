@@ -3,7 +3,7 @@
 @section('title', app()->getLocale() === 'ar' ? 'بوابة العميل وحسابي — شركة عباده' : 'Customer Account & Orders — Ebadah Company')
 
 @section('content')
-    <div class="account-page section" style="padding-top: 2rem; padding-bottom: 5rem;">
+    <div class="account-page section">
         <div class="container">
 
             @php
@@ -67,46 +67,54 @@
 
                 <!-- Left: Navigation Sidebar -->
                 <aside class="customer-sidebar">
-                    <nav class="customer-nav-menu" role="tablist">
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'dashboard' ? 'active' : '' }}" onclick="switchCustomerTab('dashboard')" role="tab">
-                            <span class="cust-nav-icon">📊</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'لوحة التحكم الرئيسية' : 'Dashboard' }}</span>
-                        </button>
+                    <div class="customer-nav-menu-wrap">
+                        <nav class="customer-nav-menu" id="customer-nav-menu" role="tablist" aria-label="{{ $isAr ? 'قائمة حساب العميل' : 'Customer Account Navigation' }}">
+                            <button type="button" id="cust-nav-btn-dashboard" data-tab="dashboard" class="cust-nav-btn {{ $activeTab === 'dashboard' ? 'active' : '' }}" onclick="switchCustomerTab('dashboard')" role="tab" aria-selected="{{ $activeTab === 'dashboard' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">📊</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'لوحة التحكم' : 'Dashboard' }}</span>
+                            </button>
 
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'active-orders' ? 'active' : '' }}" onclick="switchCustomerTab('active-orders')" role="tab">
-                            <span class="cust-nav-icon">📦</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'الطلبات الحالية' : 'Current Orders' }}</span>
-                            @if($activeOrdersCount > 0)
-                                <span class="cust-nav-badge active-badge">{{ $activeOrdersCount }}</span>
-                            @endif
-                        </button>
+                            <button type="button" id="cust-nav-btn-active-orders" data-tab="active-orders" class="cust-nav-btn {{ $activeTab === 'active-orders' ? 'active' : '' }}" onclick="switchCustomerTab('active-orders')" role="tab" aria-selected="{{ $activeTab === 'active-orders' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">📦</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'الطلبات الحالية' : 'Current Orders' }}</span>
+                                @if($activeOrdersCount > 0)
+                                    <span class="cust-nav-badge active-badge">{{ $activeOrdersCount }}</span>
+                                @endif
+                            </button>
 
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'orders' ? 'active' : '' }}" onclick="switchCustomerTab('orders')" role="tab">
-                            <span class="cust-nav-icon">📜</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'سجل الطلبات' : 'Order History' }}</span>
-                            <span class="cust-nav-badge">{{ $totalOrdersCount }}</span>
-                        </button>
+                            <button type="button" id="cust-nav-btn-orders" data-tab="orders" class="cust-nav-btn {{ $activeTab === 'orders' ? 'active' : '' }}" onclick="switchCustomerTab('orders')" role="tab" aria-selected="{{ $activeTab === 'orders' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">📜</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'سجل الطلبات' : 'Order History' }}</span>
+                                <span class="cust-nav-badge">{{ $totalOrdersCount }}</span>
+                            </button>
 
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'addresses' ? 'active' : '' }}" onclick="switchCustomerTab('addresses')" role="tab">
-                            <span class="cust-nav-icon">📍</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'دفتر العناوين' : 'Address Book' }}</span>
-                        </button>
+                            <button type="button" id="cust-nav-btn-addresses" data-tab="addresses" class="cust-nav-btn {{ $activeTab === 'addresses' ? 'active' : '' }}" onclick="switchCustomerTab('addresses')" role="tab" aria-selected="{{ $activeTab === 'addresses' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">📍</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'دفتر العناوين' : 'Address Book' }}</span>
+                                @if($addresses->count() > 0)
+                                    <span class="cust-nav-badge">{{ $addresses->count() }}</span>
+                                @endif
+                            </button>
 
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'profile' ? 'active' : '' }}" onclick="switchCustomerTab('profile')" role="tab">
-                            <span class="cust-nav-icon">👤</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'البيانات الشخصية' : 'Personal Details' }}</span>
-                        </button>
+                            <button type="button" id="cust-nav-btn-profile" data-tab="profile" class="cust-nav-btn {{ $activeTab === 'profile' ? 'active' : '' }}" onclick="switchCustomerTab('profile')" role="tab" aria-selected="{{ $activeTab === 'profile' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">👤</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'البيانات الشخصية' : 'Personal Details' }}</span>
+                            </button>
 
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'security' ? 'active' : '' }}" onclick="switchCustomerTab('security')" role="tab">
-                            <span class="cust-nav-icon">🛡️</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'الأمان والإشعارات' : 'Security & Alerts' }}</span>
-                        </button>
+                            <button type="button" id="cust-nav-btn-security" data-tab="security" class="cust-nav-btn {{ $activeTab === 'security' ? 'active' : '' }}" onclick="switchCustomerTab('security')" role="tab" aria-selected="{{ $activeTab === 'security' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">🛡️</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'الأمان والإشعارات' : 'Security & Alerts' }}</span>
+                            </button>
 
-                        <button type="button" class="cust-nav-btn {{ $activeTab === 'support' ? 'active' : '' }}" onclick="switchCustomerTab('support')" role="tab">
-                            <span class="cust-nav-icon">💬</span>
-                            <span class="cust-nav-text">{{ $isAr ? 'المساعدة والدعم' : 'Order Support' }}</span>
-                        </button>
-                    </nav>
+                            <button type="button" id="cust-nav-btn-support" data-tab="support" class="cust-nav-btn {{ $activeTab === 'support' ? 'active' : '' }}" onclick="switchCustomerTab('support')" role="tab" aria-selected="{{ $activeTab === 'support' ? 'true' : 'false' }}">
+                                <span class="cust-nav-icon">💬</span>
+                                <span class="cust-nav-text">{{ $isAr ? 'المساعدة والدعم' : 'Order Support' }}</span>
+                                @if($supportTickets->count() > 0)
+                                    <span class="cust-nav-badge">{{ $supportTickets->count() }}</span>
+                                @endif
+                            </button>
+                        </nav>
+                    </div>
 
                     <div class="customer-sidebar-support-card">
                         <div style="font-weight: 600; font-size: 0.875rem; color: var(--ink); margin-bottom: 0.25rem;">
@@ -152,23 +160,6 @@
                             </div>
                         </div>
 
-                        <!-- Push Notification Banner for Live Tracking -->
-                        <div class="cust-panel-card fcm-enable-btn" style="margin-top: 1.5rem; background: oklch(55% 0.22 25 / 0.05); border: 1px dashed var(--gold); display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.25rem 1.5rem;">
-                            <div style="display: flex; align-items: center; gap: 1rem;">
-                                <span style="font-size: 1.75rem;">🔔</span>
-                                <div>
-                                    <div style="font-weight: 700; color: var(--ink); font-size: 0.9375rem;">
-                                        {{ $isAr ? 'تفعيل الإشعارات الفورية لحالة الطلبات' : 'Enable Real-Time Order Push Notifications' }}
-                                    </div>
-                                    <div style="font-size: 0.8125rem; color: var(--ink-3);">
-                                        {{ $isAr ? 'احصل على تحديثات مباشرة فور شحن وتوصيل طلباتك حتى لو كان المتصفح مغلقاً.' : 'Receive instant desktop/mobile alerts when your order is shipped or delivered.' }}
-                                    </div>
-                                </div>
-                            </div>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="window.requestNotificationPermission()">
-                                <span>{{ $isAr ? 'تفعيل الإشعارات الآن' : 'Enable Push Alerts' }}</span>
-                            </button>
-                        </div>
 
                         <!-- Active Orders Callout if any -->
                         @if($activeOrdersCount > 0)
@@ -457,6 +448,48 @@
                                 </div>
                             </form>
                         </div>
+
+                        <!-- Push Notifications Preferences Card -->
+                        <div class="cust-panel-card" style="margin-top: 2rem;">
+                            <div class="cust-panel-header">
+                                <div>
+                                    <h3 class="cust-panel-title">
+                                        <span style="color: var(--gold);">🔔</span>
+                                        {{ $isAr ? 'إشعارات الطلبات الفورية (FCM)' : 'Real-Time Order Push Notifications' }}
+                                    </h3>
+                                    <p class="cust-panel-sub">
+                                        {{ $isAr ? 'استلم تنبيهات شحن وتوصيل طلباتك وتحديثات الحساب لحظة بلحظة على جهازك' : 'Receive instant browser alerts whenever your order status changes or ships' }}
+                                    </p>
+                                </div>
+                                <div>
+                                    <button type="button" class="btn btn-primary btn-sm fcm-enable-btn" onclick="window.requestNotificationPermission()">
+                                        <span>🔔 {{ $isAr ? 'تفعيل الإشعارات الفورية' : 'Enable Real-Time Alerts' }}</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div style="background: var(--surface-2); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                                <div style="display: flex; align-items: center; gap: 0.875rem;">
+                                    <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(201,169,110,0.12); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: var(--gold); flex-shrink: 0;">
+                                        ⚡
+                                    </div>
+                                    <div>
+                                        <div style="font-weight: 600; font-size: 0.875rem; color: var(--ink); margin-bottom: 0.15rem;">
+                                            {{ $isAr ? 'تنبيهات الشحن والتوصيل المباشرة' : 'Live Fulfillment & Courier Tracking' }}
+                                        </div>
+                                        <div style="font-size: 0.78rem; color: var(--ink-3);">
+                                            {{ $isAr ? 'يتم إرسال الإشعارات عبر تقنية Firebase المشفرة فور خروج الشحنة مع المندوب.' : 'Dispatched instantly when your order is packed and assigned to courier.' }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="account-push-status-badge">
+                                    <span class="badge badge-pending" style="font-size: 0.75rem;">
+                                        {{ $isAr ? 'متاحة للتفعيل' : 'Ready to Enable' }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- ==========================================
@@ -524,50 +557,7 @@
         </div>
     </div>
 
-    <!-- ========================================================
-         MODAL: SIMPLIFIED AJAX STAR RATING
-         ======================================================== -->
-    <div id="ajax-rating-modal-backdrop" class="modal-backdrop" aria-hidden="true" style="display: none; z-index: 9999;">
-        <div class="cust-modal-box" style="max-width: 480px;">
-            <div class="cust-modal-header">
-                <div>
-                    <h3 class="cust-modal-title" id="rating-modal-title">{{ $isAr ? 'تقييم المنتج' : 'Rate Product' }}</h3>
-                    <p class="cust-modal-sub" id="rating-modal-product-name"></p>
-                </div>
-                <button type="button" class="btn-icon modal-close-btn" onclick="closeRatingModal()">&times;</button>
-            </div>
-            
-            <form id="ajax-rating-form" onsubmit="event.preventDefault(); submitAjaxRating();">
-                <input type="hidden" id="rating-product-id" name="product_id">
-                
-                <div style="text-align: center; margin: 1.5rem 0;">
-                    <div class="interactive-star-rating" id="modal-star-container">
-                        <button type="button" class="star-btn" data-star="1" onclick="setRatingValue(1)">★</button>
-                        <button type="button" class="star-btn" data-star="2" onclick="setRatingValue(2)">★</button>
-                        <button type="button" class="star-btn" data-star="3" onclick="setRatingValue(3)">★</button>
-                        <button type="button" class="star-btn" data-star="4" onclick="setRatingValue(4)">★</button>
-                        <button type="button" class="star-btn" data-star="5" onclick="setRatingValue(5)">★</button>
-                    </div>
-                    <input type="hidden" id="modal-rating-val" name="rating" value="5">
-                    <div id="modal-rating-label" style="font-weight: 700; font-size: 0.9375rem; color: var(--gold); margin-top: 0.5rem;">
-                        5 / 5 — {{ $isAr ? 'ممتاز واستثنائي' : 'Exceptional' }}
-                    </div>
-                </div>
 
-                <div class="form-group" style="margin-bottom: 1rem;">
-                    <label class="form-label" for="rating-comment">{{ $isAr ? 'رأيك بالمنتج (اختياري)' : 'Review Notes (Optional)' }}</label>
-                    <textarea id="rating-comment" name="comment" rows="3" class="form-input" placeholder="{{ $isAr ? 'ما رأيك في جودة الخامات وسهولة الاستخدام؟' : 'What did you like about the craft and performance?' }}"></textarea>
-                </div>
-
-                <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeRatingModal()">{{ $isAr ? 'إلغاء' : 'Cancel' }}</button>
-                    <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-rating">
-                        <span>{{ $isAr ? 'إرسال التقييم بنجاح' : 'Submit Rating' }}</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <!-- ========================================================
          MODAL: CANCEL ORDER CONFIRMATION
@@ -732,11 +722,14 @@
         </div>
     </div>
 
-    <!-- Interactive Client Scripts -->
+    <!-- Interactive Multi-Device Client Scripts -->
     <script>
-        // Tab Switcher
+        // Multi-Device Tab Switcher with Mobile Centering
         function switchCustomerTab(tabId) {
-            document.querySelectorAll('.cust-nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.cust-nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-selected', 'false');
+            });
             document.querySelectorAll('.cust-tab-pane').forEach(pane => pane.classList.remove('active'));
 
             const targetPane = document.getElementById('tab-' + tabId);
@@ -744,97 +737,58 @@
                 targetPane.classList.add('active');
             }
 
-            const targetBtn = document.querySelector(`.cust-nav-btn[onclick*="${tabId}"]`);
+            const targetBtn = document.querySelector(`.cust-nav-btn[data-tab="${tabId}"]`) || document.querySelector(`.cust-nav-btn[onclick*="${tabId}"]`);
             if (targetBtn) {
                 targetBtn.classList.add('active');
+                targetBtn.setAttribute('aria-selected', 'true');
+                
+                // Keep active button centered in horizontal scroll view on mobile/tablet
+                if (window.innerWidth < 1024) {
+                    targetBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
             }
 
-            // Update URL without reload
+            // On mobile/tablet, smoothly scroll to top of customer tabs if user was scrolled down
+            if (window.innerWidth < 1024) {
+                const navWrap = document.querySelector('.customer-nav-menu-wrap');
+                if (navWrap) {
+                    const rect = navWrap.getBoundingClientRect();
+                    if (rect.top < 88) {
+                        window.scrollTo({
+                            top: window.scrollY + rect.top - 96,
+                            behavior: 'smooth'
+                        });
+                    }
+                }
+            }
+
+            // Update URL query string without reloading page
             const url = new URL(window.location);
             url.searchParams.set('tab', tabId);
             window.history.replaceState({}, '', url);
         }
 
         // ==========================================
-        // SIMPLIFIED AJAX STAR RATING
+        // MODAL HELPERS (Escape key & Backdrop Click)
         // ==========================================
-        let currentRatingProduct = null;
-
-        function openAjaxRatingModal(productId, productName, currentRating = 5) {
-            currentRatingProduct = productId;
-            document.getElementById('rating-product-id').value = productId;
-            document.getElementById('rating-modal-product-name').textContent = productName;
-            setRatingValue(currentRating || 5);
-            document.getElementById('ajax-rating-modal-backdrop').style.display = 'flex';
-        }
-
-        function closeRatingModal() {
-            document.getElementById('ajax-rating-modal-backdrop').style.display = 'none';
-        }
-
-        function setRatingValue(val) {
-            document.getElementById('modal-rating-val').value = val;
-            const stars = document.querySelectorAll('#modal-star-container .star-btn');
-            stars.forEach((s, idx) => {
-                if (idx < val) {
-                    s.classList.add('active');
-                } else {
-                    s.classList.remove('active');
-                }
-            });
-
-            const isAr = document.documentElement.lang === 'ar';
-            const labels = {
-                1: isAr ? '1 / 5 — غير مرضي' : '1 / 5 — Poor',
-                2: isAr ? '2 / 5 — مقبول' : '2 / 5 — Fair',
-                3: isAr ? '3 / 5 — جيد' : '3 / 5 — Good',
-                4: isAr ? '4 / 5 — ممتاز' : '4 / 5 — Great',
-                5: isAr ? '5 / 5 — استثنائي وعالي الجودة' : '5 / 5 — Exceptional Quality',
-            };
-            document.getElementById('modal-rating-label').textContent = labels[val] || `${val} / 5`;
-        }
-
-        async function submitAjaxRating() {
-            const productId = document.getElementById('rating-product-id').value;
-            const rating = document.getElementById('modal-rating-val').value;
-            const comment = document.getElementById('rating-comment').value;
-            const btn = document.getElementById('btn-submit-rating');
-            
-            btn.disabled = true;
-            btn.innerHTML = '<span>...</span>';
-
-            try {
-                const res = await fetch(`/products/${productId}/reviews`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ rating, comment })
+        function setupModalDismiss(backdropId, closeCallback) {
+            const el = document.getElementById(backdropId);
+            if (el) {
+                el.addEventListener('click', (e) => {
+                    if (e.target === el) {
+                        closeCallback();
+                    }
                 });
-
-                const data = await res.json();
-                if (data.success) {
-                    // Update all buttons for this product in the UI immediately
-                    document.querySelectorAll(`.btn-rate-trigger[data-product-id="${productId}"]`).forEach(b => {
-                        b.classList.add('rated');
-                        b.innerHTML = `<span>★ ${rating}/5</span><span style="opacity: 0.8; font-size: 0.7rem;">(${document.documentElement.lang === 'ar' ? 'تم التقييم' : 'Rated'})</span>`;
-                    });
-
-                    closeRatingModal();
-                    alert(data.message);
-                } else {
-                    alert(data.message || 'Error submitting review');
-                }
-            } catch (err) {
-                console.error(err);
-                alert('Connection error');
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = `<span>${document.documentElement.lang === 'ar' ? 'إرسال التقييم' : 'Submit Rating'}</span>`;
             }
         }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeCancelModal();
+                closeAddressModal();
+                closeSupportModal();
+            }
+        });
 
         // ==========================================
         // ORDER CANCELLATION MODAL
@@ -844,10 +798,13 @@
             form.action = `/account/orders/${orderId}/cancel`;
             document.getElementById('cancel-order-number-display').textContent = `#${orderNumber}`;
             document.getElementById('cancel-order-modal-backdrop').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         }
 
         function closeCancelModal() {
-            document.getElementById('cancel-order-modal-backdrop').style.display = 'none';
+            const modal = document.getElementById('cancel-order-modal-backdrop');
+            if (modal) modal.style.display = 'none';
+            document.body.style.overflow = '';
         }
 
         // ==========================================
@@ -863,6 +820,7 @@
             document.getElementById('addr_line').value = '';
             document.getElementById('addr_is_default_shipping').checked = false;
             document.getElementById('address-modal-backdrop').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         }
 
         function editAddress(addr) {
@@ -877,10 +835,13 @@
             document.getElementById('addr_line').value = addr.address_line || '';
             document.getElementById('addr_is_default_shipping').checked = !!addr.is_default_shipping;
             document.getElementById('address-modal-backdrop').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         }
 
         function closeAddressModal() {
-            document.getElementById('address-modal-backdrop').style.display = 'none';
+            const modal = document.getElementById('address-modal-backdrop');
+            if (modal) modal.style.display = 'none';
+            document.body.style.overflow = '';
         }
 
         // ==========================================
@@ -891,14 +852,21 @@
                 document.getElementById('supp_order_id').value = orderId;
             }
             document.getElementById('support-modal-backdrop').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
         }
 
         function closeSupportModal() {
-            document.getElementById('support-modal-backdrop').style.display = 'none';
+            const modal = document.getElementById('support-modal-backdrop');
+            if (modal) modal.style.display = 'none';
+            document.body.style.overflow = '';
         }
 
-        // Auto open tab from query parameter if present
+        // Initialize Dismiss Handlers & URL Tab Hydration
         document.addEventListener('DOMContentLoaded', () => {
+            setupModalDismiss('cancel-order-modal-backdrop', closeCancelModal);
+            setupModalDismiss('address-modal-backdrop', closeAddressModal);
+            setupModalDismiss('support-modal-backdrop', closeSupportModal);
+
             const params = new URLSearchParams(window.location.search);
             const tab = params.get('tab');
             if (tab) {

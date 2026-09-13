@@ -23,6 +23,7 @@ class Order extends Model
         'governorate',
         'subtotal',
         'discount',
+        'promo_code',
         'shipping_fee',
         'total',
         'payment_method',
@@ -86,8 +87,25 @@ class Order extends Model
         return $this->status === 'pending';
     }
 
+    /**
+     * Check if the order delivery & transaction are fully completed.
+     */
+    public function isCompleted(): bool
+    {
+        return $this->status === 'delivered' && $this->payment_status === 'paid';
+    }
+
+    public function getIsCompletedAttribute(): bool
+    {
+        return $this->isCompleted();
+    }
+
     public function getStatusBadgeClassAttribute(): string
     {
+        if ($this->isCompleted()) {
+            return 'badge-success';
+        }
+
         return match ($this->status) {
             'pending' => 'badge-warning',
             'confirmed' => 'badge-info',
@@ -102,12 +120,19 @@ class Order extends Model
     public function getStatusLabelAttribute(): string
     {
         $isAr = app()->getLocale() === 'ar';
+
+        if ($this->status === 'delivered') {
+            if ($this->payment_status === 'paid') {
+                return $isAr ? 'مكتمل ومسدد بالكامل' : 'Completed & Paid';
+            }
+            return $isAr ? 'تم التوصيل (في انتظار التحصيل)' : 'Delivered (Payment Pending)';
+        }
+
         return match ($this->status) {
             'pending' => $isAr ? 'قيد الانتظار' : 'Pending Confirmation',
             'confirmed' => $isAr ? 'تم التأكيد' : 'Confirmed',
             'processing' => $isAr ? 'جاري التحضير' : 'Processing',
             'shipped' => $isAr ? 'تم الشحن' : 'Shipped & In Transit',
-            'delivered' => $isAr ? 'تم التوصيل' : 'Delivered',
             'cancelled' => $isAr ? 'ملغي' : 'Cancelled',
             default => ucfirst($this->status),
         };
@@ -183,8 +208,12 @@ class Order extends Model
             ],
             'delivered' => [
                 'key' => 'delivered',
-                'label' => $isAr ? 'تم التوصيل بنجاح' : 'Delivered',
-                'desc' => $isAr ? 'تم استلام الطلب ومطابقة المنتجات' : 'Delivered to customer address',
+                'label' => ($this->status === 'delivered' && $this->payment_status === 'paid')
+                    ? ($isAr ? 'اكتمل التوصيل والمعاملة' : 'Delivery & Transaction Completed')
+                    : ($isAr ? 'تم التوصيل بنجاح' : 'Delivered'),
+                'desc' => ($this->status === 'delivered' && $this->payment_status === 'paid')
+                    ? ($isAr ? 'تم استلام الشحنة وسداد القيمة بالكامل — اكتملت المعاملة بنجاح ✓' : 'Order delivered and payment settled in full — Transaction completed ✓')
+                    : ($isAr ? 'تم تسليم الشحنة للعميل ومطابقة المنتجات' : 'Package handed to customer'),
                 'date' => $this->delivered_at ? $this->delivered_at->format('M d, Y · h:i A') : null,
             ],
         ];

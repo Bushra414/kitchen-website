@@ -49,6 +49,19 @@
                 </div>
             </div>
 
+            <!-- Normal Profit Card (All Admins) -->
+            <div class="admin-kpi-card">
+                <div class="admin-kpi-header">
+                    <span class="admin-kpi-title">{{ __('admin.dashboard.month_profit') }}</span>
+                    <span class="admin-kpi-icon">📈</span>
+                </div>
+                <div class="admin-kpi-val tabular" style="color: #10b981;">EGP {{ number_format($monthNormalProfit, 0) }}
+                </div>
+                <div class="admin-kpi-sub">
+                    <span style="color: var(--ink-3);">{{ __('admin.dashboard.lifetime_profit', ['total' => number_format($totalNormalProfit, 0)]) }}</span>
+                </div>
+            </div>
+
             <!-- Active Deals & Promos -->
             <div class="admin-kpi-card">
                 <div class="admin-kpi-header">
@@ -63,6 +76,63 @@
             </div>
 
         </div>
+
+        @if(auth()->check() && auth()->user()->hasRole('super_admin'))
+            <!-- Super Admin 50/50 Profit Split Dashboard Panel -->
+            <div class="admin-panel" style="margin-bottom: 2rem; background: linear-gradient(135deg, var(--surface) 0%, oklch(68% 0.14 75 / 0.06) 100%); border: 1px solid var(--gold); border-radius: 1rem; padding: 1.5rem; position: relative; overflow: hidden;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span class="badge" style="background: var(--gold); color: #000; font-weight: 700; font-size: 0.75rem; padding: 0.2rem 0.6rem;">
+                                ✦ {{ __('admin.dashboard.super_admin_badge') }}
+                            </span>
+                            <h3 style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: var(--ink); margin: 0;">
+                                {{ __('admin.dashboard.profit_split_title') }}
+                            </h3>
+                        </div>
+                        <p style="color: var(--ink-3); font-size: 0.8125rem; margin: 0.25rem 0 0 0;">
+                            {{ __('admin.dashboard.profit_split_desc') }}
+                        </p>
+                    </div>
+                    <div style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }};">
+                        <span style="font-size: 0.75rem; color: var(--ink-3);">{{ __('admin.dashboard.total_net_profit') }}</span>
+                        <div class="tabular" style="font-size: 1.25rem; font-weight: 700; color: #10b981;">
+                            EGP {{ number_format($totalNormalProfit, 2) }}
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+                    <!-- Admin Share (50%) -->
+                    <div style="background: var(--bg-alt); border: 1px solid var(--border-subtle); border-radius: 0.75rem; padding: 1rem 1.25rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <span style="font-size: 0.8125rem; font-weight: 600; color: var(--ink);">{{ __('admin.dashboard.admin_share_title') }}</span>
+                            <span class="badge badge-neutral" style="font-size: 0.6875rem;">50%</span>
+                        </div>
+                        <div class="tabular" style="font-size: 1.5rem; font-weight: 700; color: var(--ink); margin-bottom: 0.25rem;">
+                            EGP {{ number_format($adminShare, 2) }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--ink-3);">
+                            {{ __('admin.dashboard.month_share', ['amount' => number_format($monthAdminShare, 2)]) }}
+                        </div>
+                    </div>
+
+                    <!-- Super Admin Share (50%) -->
+                    <div style="background: var(--bg-alt); border: 1px solid var(--border-subtle); border-radius: 0.75rem; padding: 1rem 1.25rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <span style="font-size: 0.8125rem; font-weight: 600; color: var(--gold);">{{ __('admin.dashboard.super_admin_share_title') }}</span>
+                            <span class="badge" style="background: oklch(68% 0.14 75 / 0.2); color: var(--gold); border: 1px solid var(--gold); font-size: 0.6875rem;">50%</span>
+                        </div>
+                        <div class="tabular" style="font-size: 1.5rem; font-weight: 700; color: var(--gold); margin-bottom: 0.25rem;">
+                            EGP {{ number_format($superAdminShare, 2) }}
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--ink-3);">
+                            {{ __('admin.dashboard.month_share', ['amount' => number_format($monthSuperAdminShare, 2)]) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
 
         <!-- Quick Actions Toolbar -->
         <div class="admin-quick-toolbar" style="display: flex; gap: 0.75rem; margin-bottom: 2rem; flex-wrap: wrap;">

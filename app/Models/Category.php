@@ -29,6 +29,12 @@ class Category extends Model
         'sort_order' => 'integer',
     ];
 
+    protected $appends = [
+        'name',
+        'description',
+        'badge',
+    ];
+
     protected static function boot()
     {
         parent::boot();
@@ -59,4 +65,13 @@ class Category extends Model
     {
         return app()->getLocale() === 'ar' ? ($this->description_ar ?: $this->description_en) : ($this->description_en ?: $this->description_ar);
     }
+
+    /**
+     * Helper for localized badge
+     */
+    public function getBadgeAttribute(): ?string
+    {
+        return app()->getLocale() === 'ar' ? ($this->badge_ar ?: $this->badge_en) : ($this->badge_en ?: $this->badge_ar);
+    }
 }
+

@@ -13,14 +13,21 @@ class AdminProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::with('category');
+        $status = $request->get('status');
+        if ($status === 'trashed') {
+            $query = Product::onlyTrashed()->with('category');
+        } else {
+            $query = Product::with('category');
+            if ($request->filled('status')) {
+                $query->where('is_active', $request->get('status') === '1');
+            }
+        }
 
         if ($request->filled('q')) {
             $q = $request->get('q');
             $query->where(function ($sq) use ($q) {
                 $sq->where('name_en', 'LIKE', "%{$q}%")
                    ->orWhere('name_ar', 'LIKE', "%{$q}%")
-                   ->orWhere('sku', 'LIKE', "%{$q}%")
                    ->orWhere('brand_en', 'LIKE', "%{$q}%");
             });
         }
@@ -37,25 +44,22 @@ class AdminProductController extends Controller
             }
         }
 
-        if ($request->filled('status')) {
-            $query->where('is_active', $request->get('status') === '1');
-        }
-
         $sortField = $request->get('sort_by', 'id');
         $sortOrder = $request->get('sort_dir', 'desc');
         $query->orderBy($sortField, $sortOrder);
 
-        $products = $query->paginate(5)->withQueryString();
+        $products = $query->paginate(10)->withQueryString();
         $categories = Category::orderBy('name_en')->get();
+        $trashedCount = Product::onlyTrashed()->count();
 
         if ($request->ajax()) {
             return response()->json([
-                'html' => view('admin.products._table', compact('products', 'categories'))->render(),
+                'html' => view('admin.products._table', compact('products', 'categories', 'trashedCount'))->render(),
                 'total' => $products->total(),
             ]);
         }
 
-        return view('admin.products.index', compact('products', 'categories'));
+        return view('admin.products.index', compact('products', 'categories', 'trashedCount'));
     }
 
     public function create()
@@ -70,9 +74,8 @@ class AdminProductController extends Controller
             'name_en' => 'required|string|max:255',
             'name_ar' => 'required|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
-            'sku' => 'nullable|string|max:50|unique:products,sku',
-            'price' => 'required|numeric|min:0',
-            'sale_price' => 'nullable|numeric|min:0',
+            'purchase_price' => 'nullable|numeric|min:0',
+            'sale_price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
             'material_en' => 'nullable|string|max:100',
             'material_ar' => 'nullable|string|max:100',
@@ -96,17 +99,16 @@ class AdminProductController extends Controller
             $imagePath = $validated['image_url'];
         }
 
-        $sku = !empty($validated['sku']) ? $validated['sku'] : 'MC-' . strtoupper(Str::random(6));
         $slug = Str::slug($validated['name_en']) . '-' . Str::lower(Str::random(4));
+        $salePrice = (float) $validated['sale_price'];
 
         $product = Product::create([
             'category_id' => $validated['category_id'] ?? null,
             'name_en' => $validated['name_en'],
             'name_ar' => $validated['name_ar'],
             'slug' => $slug,
-            'sku' => $sku,
-            'price' => $validated['price'],
-            'sale_price' => $validated['sale_price'] ?? null,
+            'purchase_price' => $validated['purchase_price'] ?? 0,
+            'sale_price' => $salePrice,
             'stock' => $validated['stock'],
             'material_en' => $validated['material_en'] ?? null,
             'material_ar' => $validated['material_ar'] ?? null,
@@ -119,7 +121,7 @@ class AdminProductController extends Controller
             'image' => $imagePath,
             'is_featured' => $request->boolean('is_featured'),
             'is_atelier' => $request->boolean('is_atelier'),
-            'is_active' => $request->boolean('is_active', true),
+            'is_active' => $request->boolean('is_active'),
         ]);
 
         return redirect()->route('admin.products.index')->with('success', "Product '{$product->name_en}' created successfully.");
@@ -140,9 +142,8 @@ class AdminProductController extends Controller
             'name_en' => 'required|string|max:255',
             'name_ar' => 'required|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
-            'sku' => 'required|string|max:50|unique:products,sku,' . $product->id,
-            'price' => 'required|numeric|min:0',
-            'sale_price' => 'nullable|numeric|min:0',
+            'purchase_price' => 'nullable|numeric|min:0',
+            'sale_price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
             'material_en' => 'nullable|string|max:100',
             'material_ar' => 'nullable|string|max:100',
@@ -168,13 +169,14 @@ class AdminProductController extends Controller
             $product->image = $validated['image_url'];
         }
 
+        $salePrice = (float) $validated['sale_price'];
+
         $product->update([
             'category_id' => $validated['category_id'] ?? null,
             'name_en' => $validated['name_en'],
             'name_ar' => $validated['name_ar'],
-            'sku' => $validated['sku'],
-            'price' => $validated['price'],
-            'sale_price' => $validated['sale_price'] ?? null,
+            'purchase_price' => $validated['purchase_price'] ?? 0,
+            'sale_price' => $salePrice,
             'stock' => $validated['stock'],
             'material_en' => $validated['material_en'] ?? null,
             'material_ar' => $validated['material_ar'] ?? null,
@@ -189,6 +191,8 @@ class AdminProductController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]);
 
+        \App\Services\DealService::syncProductPromoPrice($product);
+
         return redirect()->route('admin.products.index')->with('success', "Product '{$product->name_en}' updated successfully.");
     }
 
@@ -198,6 +202,31 @@ class AdminProductController extends Controller
         $productName = $product->name_en;
         $product->delete();
 
-        return redirect()->route('admin.products.index')->with('success', "Product '{$productName}' deleted successfully.");
+        return redirect()->route('admin.products.index')->with('success', "Product '{$productName}' moved to trash successfully.");
+    }
+
+    public function restore(int $id)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        $productName = $product->name_en;
+        $product->restore();
+
+        return redirect()->route('admin.products.index', ['status' => 'trashed'])
+            ->with('success', "Product '{$productName}' restored successfully.");
+    }
+
+    public function forceDelete(int $id)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        $productName = $product->name_en;
+
+        if ($product->image && !Str::startsWith($product->image, ['http://', 'https://'])) {
+            Storage::disk('public')->delete($product->image);
+        }
+
+        $product->forceDelete();
+
+        return redirect()->route('admin.products.index', ['status' => 'trashed'])
+            ->with('success', "Product '{$productName}' permanently deleted.");
     }
 }

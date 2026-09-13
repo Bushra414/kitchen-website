@@ -40,10 +40,23 @@
                         @endif
                     </td>
                     <td>
-                        <span
-                            class="badge {{ $deal->is_currently_running ? 'badge-success' : 'badge-neutral' }}">
-                            {{ $deal->is_currently_running ? __('admin.deals.status_running') : __('admin.deals.status_inactive') }}
-                        </span>
+                        @if (!$deal->is_active)
+                            <span class="badge badge-neutral">
+                                {{ __('admin.deals.status_inactive') }}
+                            </span>
+                        @elseif ($deal->starts_at && now()->lt($deal->starts_at))
+                            <span class="badge badge-curated" title="{{ $deal->starts_at->diffForHumans() }}">
+                                ⏰ {{ __('admin.deals.status_scheduled') }}
+                            </span>
+                        @elseif ($deal->ends_at && now()->gt($deal->ends_at))
+                            <span class="badge badge-neutral" style="opacity: 0.75;">
+                                ⌛ {{ __('admin.deals.status_expired') }}
+                            </span>
+                        @else
+                            <span class="badge badge-success">
+                                ✦ {{ __('admin.deals.status_running') }}
+                            </span>
+                        @endif
                     </td>
                     <td style="text-align: {{ app()->getLocale() === 'ar' ? 'left' : 'right' }};">
                         <div style="display: inline-flex; gap: 0.35rem;">

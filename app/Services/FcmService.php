@@ -18,7 +18,7 @@ class FcmService
     public function __construct()
     {
         $this->projectId = config('services.firebase.project_id', env('FIREBASE_PROJECT_ID', 'kitchen-store-47fe2'));
-        $credentialsFile = config('services.firebase.credentials', env('FIREBASE_CREDENTIALS', 'kitchen-store-47fe2-firebase-adminsdk-fbsvc-27f9e4242c.json'));
+        $credentialsFile = config('services.firebase.credentials', env('FIREBASE_CREDENTIALS', 'storage/app/firebase/service-account.json'));
 
         $this->credentialsPath = file_exists($credentialsFile)
             ? $credentialsFile
@@ -81,13 +81,17 @@ class FcmService
 
     /**
      * Register or update an FCM token in database.
+     * Uses SHA-256 hash for secure uniqueness lookup while storing encrypted token.
      */
     public function registerToken(?int $userId, string $token, string $deviceType = 'web'): FcmToken
     {
+        $tokenHash = hash('sha256', $token);
+
         return FcmToken::updateOrCreate(
-            ['token' => $token],
+            ['token_hash' => $tokenHash],
             [
                 'user_id' => $userId,
+                'token' => $token, // Encrypted automatically via model cast
                 'device_type' => $deviceType,
                 'updated_at' => now(),
             ]
@@ -99,7 +103,8 @@ class FcmService
      */
     public function unregisterToken(string $token): bool
     {
-        return (bool) FcmToken::where('token', $token)->delete();
+        $tokenHash = hash('sha256', $token);
+        return (bool) FcmToken::where('token_hash', $tokenHash)->delete();
     }
 
     /**
@@ -174,11 +179,12 @@ class FcmService
             $errorDetails = $resBody['error']['message'] ?? $response->body();
 
             // Auto-clean stale or invalid tokens
+            $maskedToken = substr($token, 0, 8) . '...' . substr($token, -6);
             if (in_array($errorCode, ['UNREGISTERED', 'INVALID_ARGUMENT']) || $response->status() === 404) {
-                Log::info("Removing stale/unregistered FCM token: {$token}");
+                Log::info("Removing stale/unregistered FCM token [{$maskedToken}]");
                 $this->unregisterToken($token);
             } else {
-                Log::warning("FCM send error [{$response->status()}]: {$errorDetails}");
+                Log::warning("FCM send error for [{$maskedToken}] [{$response->status()}]: {$errorDetails}");
             }
 
             return false;
@@ -243,9 +249,9 @@ class FcmService
             'is_read' => false,
         ]);
 
-        // Find tokens for users with admin role or null user_id (admin browser tokens)
+        // Find tokens for users with admin or super_admin role or null user_id (admin browser tokens)
         $adminUserIds = User::whereHas('roles', function ($q) {
-            $q->where('name', 'admin');
+            $q->whereIn('name', ['admin', 'super_admin']);
         })->pluck('id')->toArray();
 
         $tokens = FcmToken::where(function ($query) use ($adminUserIds) {

@@ -23,6 +23,7 @@ return new class extends Migration
             $table->string('governorate')->default('Cairo');
             $table->decimal('subtotal', 10, 2);
             $table->decimal('discount', 10, 2)->default(0);
+            $table->string('promo_code')->nullable();
             $table->decimal('shipping_fee', 10, 2)->default(0);
             $table->decimal('total', 10, 2);
             $table->enum('payment_method', ['cod', 'card', 'meeza'])->default('cod');
